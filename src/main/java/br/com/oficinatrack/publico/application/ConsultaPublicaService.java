@@ -45,9 +45,14 @@ public class ConsultaPublicaService {
     @Transactional
     public OrdemServicoResponse decidir(String authorization, String numeroOs, Long orcamentoId,
                                         DecisaoOrcamentoRequest request) {
-        Long ordemId = acessoService.validar(authorization, numeroOs).getOrdemServico().getId();
+        acessoService.validar(authorization, numeroOs);
+        return registrarDecisao(numeroOs, orcamentoId, request);
+    }
+
+    /** Não valida credencial: quem chama já autenticou (token do cliente ou chave do webhook). */
+    @Transactional
+    public OrdemServicoResponse registrarDecisao(String numeroOs, Long orcamentoId, DecisaoOrcamentoRequest request) {
         OrdemServico os = ordemRepository.findByNumeroOsParaAtualizacao(numeroOs)
-                .filter(o -> o.getId().equals(ordemId))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Atendimento não encontrado."));
         Orcamento orcamento = localizarPublico(os, orcamentoId);
 

@@ -2,7 +2,9 @@ package br.com.oficinatrack.auth.infra;
 
 import br.com.oficinatrack.auth.application.UserDetailsServiceImpl;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -28,6 +30,21 @@ public class SecurityConfig {
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, UserDetailsServiceImpl userDetailsService) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.userDetailsService = userDetailsService;
+    }
+
+    // cadeia própria: em /webhooks/** só vale a chave de API, o JWT de usuário não autentica
+    @Bean
+    @Order(1)
+    public SecurityFilterChain webhookFilterChain(HttpSecurity http,
+                                                  @Value("${api.webhook.api-key:}") String chave) throws Exception {
+        http
+                .securityMatcher("/webhooks/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("WEBHOOK"))
+                .addFilterBefore(new WebhookApiKeyFilter(chave), UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
     }
 
     @Bean

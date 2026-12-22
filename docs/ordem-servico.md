@@ -36,6 +36,8 @@ Cada mudança de status fica registrada no histórico da OS.
 | Calcular orçamento | `POST /ordens-servico/{id}/orcamentos` | GESTOR, ATENDENTE |
 | Enviar orçamento | `POST /ordens-servico/{id}/orcamentos/{orcamentoId}/envios` | GESTOR, ATENDENTE |
 | Emitir acesso público | `POST /ordens-servico/{id}/acessos-publicos` | GESTOR, ATENDENTE |
+| Decidir orçamento (cliente) | `POST /publico/ordens-servico/{numeroOs}/orcamentos/{orcamentoId}/decisoes` | token do cliente |
+| Decidir orçamento (sistema externo) | `POST /webhooks/ordens-servico/{numeroOs}/orcamentos/{orcamentoId}/decisoes` | chave de webhook |
 | Finalizar | `POST /ordens-servico/{id}/finalizacoes` | GESTOR, MECANICO |
 | Entregar | `POST /ordens-servico/{id}/entregas` | GESTOR, ATENDENTE |
 | Cancelar | `POST /ordens-servico/{id}/cancelamentos` | GESTOR, ATENDENTE |
@@ -57,6 +59,31 @@ Dentro de cada status, as mais antigas vêm primeiro. O parâmetro `sort` é ign
 
 `FINALIZADA`, `ENTREGUE` e `CANCELADA` ficam fora da lista, mas continuam no banco. Para vê-las, informe o status: `GET /ordens-servico?status=FINALIZADA`.
 
+## Decisão do orçamento por webhook
+
+O cliente decide pela rota pública, com o token dele. Um sistema externo pode registrar a mesma decisão pelo webhook, com o mesmo corpo e a mesma resposta:
+
+```bash
+curl -X POST http://localhost:8080/webhooks/ordens-servico/OS-XXXXXXXX-XXX/orcamentos/1/decisoes \
+  -H "Content-Type: application/json" -H "X-Webhook-Key: $WEBHOOK_API_KEY" \
+  -d '{"decisao":"APROVADO"}'
+
+# Ou recusar (o motivo é obrigatório)
+#   -d '{"decisao":"RECUSADO","motivo":"Valor acima do esperado"}'
+```
+
+A autenticação é pela chave da variável `WEBHOOK_API_KEY`, no header `X-Webhook-Key`. O JWT de usuário não vale nessa rota. Fora do seu computador, use uma chave longa e aleatória, sempre com HTTPS.
+
+| Situação | Resposta |
+|---|---|
+| Aprovado: OS em `EXECUCAO` e estoque baixado | 200 |
+| Recusado: OS em `ORCAMENTO_RECUSADO` | 200 |
+| Mesma decisão repetida: nada muda, o estoque não é baixado de novo | 200 |
+| Decisão inválida ou recusa sem motivo | 400 |
+| Chave ausente ou errada | 401 |
+| OS ou orçamento inexistente | 404 |
+| Decisão diferente da já registrada, ou estoque insuficiente | 409 |
+
 ## Antes de testar
 
 ### 1. Suba o projeto
@@ -68,7 +95,7 @@ docker compose up --build
 
 ### 2. Faça login e guarde o token
 
-Todas as rotas, exceto as de `/publico`, exigem token. O gestor tem acesso a tudo, então é o mais simples para este roteiro:
+Todas as rotas, exceto as de `/publico` e `/webhooks`, exigem o token de login. O gestor tem acesso a tudo, então é o mais simples para este roteiro:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" \
