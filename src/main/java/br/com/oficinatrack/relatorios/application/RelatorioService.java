@@ -17,7 +17,7 @@ public class RelatorioService {
                 FROM historico_status_ordem_servico execucao
                 JOIN historico_status_ordem_servico finalizada
                   ON finalizada.ordem_servico_id = execucao.ordem_servico_id
-                WHERE execucao.status_novo = 'EM_EXECUCAO'
+                WHERE execucao.status_novo = 'EXECUCAO'
                   AND finalizada.status_novo = 'FINALIZADA'
                 """, (rs, rowNum) -> new TempoMedioExecucaoResponse(
                 rs.getLong("quantidade"), rs.getObject("media", Long.class)));

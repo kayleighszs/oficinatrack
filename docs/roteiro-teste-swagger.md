@@ -96,7 +96,7 @@ Anote o `id` como `ORDEM_ID` e `numeroOs` como `NUMERO_OS`.
 
 Execute `POST /ordens-servico/{id}/diagnosticos` com `id = ORDEM_ID`.
 
-Resultado esperado: HTTP `200` e status `EM_DIAGNOSTICO`.
+Resultado esperado: HTTP `200` e status `DIAGNOSTICO`.
 
 ## 8. Adicionar serviço à OS
 
@@ -203,7 +203,7 @@ Execute `POST /publico/ordens-servico/{numeroOs}/orcamentos/{orcamentoId}/deciso
 Resultado esperado:
 
 - HTTP `200`;
-- status da OS `EM_EXECUCAO`;
+- status da OS `EXECUCAO`;
 - status do orçamento `APROVADO`;
 - `decididoEm` preenchido.
 
@@ -227,9 +227,9 @@ Resultado esperado:
 
 ```text
 RECEBIDA
-→ EM_DIAGNOSTICO
+→ DIAGNOSTICO
 → AGUARDANDO_APROVACAO
-→ EM_EXECUCAO
+→ EXECUCAO
 → FINALIZADA
 → ENTREGUE
 ```

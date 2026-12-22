@@ -12,7 +12,7 @@ import java.util.*;
 @Table(name = "ordens_servico")
 public class OrdemServico {
     private static final Set<StatusOrdemServico> CANCELAVEIS = EnumSet.of(StatusOrdemServico.RECEBIDA,
-            StatusOrdemServico.EM_DIAGNOSTICO, StatusOrdemServico.AGUARDANDO_APROVACAO,
+            StatusOrdemServico.DIAGNOSTICO, StatusOrdemServico.AGUARDANDO_APROVACAO,
             StatusOrdemServico.ORCAMENTO_RECUSADO);
 
     @Id
@@ -83,7 +83,7 @@ public class OrdemServico {
     @PreUpdate
     void aoAtualizar() { atualizadoEm = LocalDateTime.now(); }
 
-    public void iniciarDiagnostico() { transicionar(StatusOrdemServico.RECEBIDA, StatusOrdemServico.EM_DIAGNOSTICO); }
+    public void iniciarDiagnostico() { transicionar(StatusOrdemServico.RECEBIDA, StatusOrdemServico.DIAGNOSTICO); }
 
     public void adicionarServico(Long id, String descricao, BigDecimal valor, Integer quantidade) {
         exigirDiagnostico();
@@ -131,7 +131,7 @@ public class OrdemServico {
     public void aprovarOrcamento(Orcamento orcamento) {
         exigirStatus(StatusOrdemServico.AGUARDANDO_APROVACAO);
         orcamento.aprovar();
-        alterarStatus(StatusOrdemServico.EM_EXECUCAO);
+        alterarStatus(StatusOrdemServico.EXECUCAO);
     }
 
     public void recusarOrcamento(Orcamento orcamento, String motivo) {
@@ -140,7 +140,7 @@ public class OrdemServico {
         alterarStatus(StatusOrdemServico.ORCAMENTO_RECUSADO);
     }
 
-    public void finalizarExecucao() { transicionar(StatusOrdemServico.EM_EXECUCAO, StatusOrdemServico.FINALIZADA); }
+    public void finalizarExecucao() { transicionar(StatusOrdemServico.EXECUCAO, StatusOrdemServico.FINALIZADA); }
     public void confirmarEntrega() { transicionar(StatusOrdemServico.FINALIZADA, StatusOrdemServico.ENTREGUE); }
 
     // só antes da aprovação: depois dela já houve baixa de estoque, que não é estornada
@@ -179,7 +179,7 @@ public class OrdemServico {
 
     private void marcarAtualizada() { atualizadoEm = LocalDateTime.now(); }
 
-    private void exigirDiagnostico() { exigirStatus(StatusOrdemServico.EM_DIAGNOSTICO); }
+    private void exigirDiagnostico() { exigirStatus(StatusOrdemServico.DIAGNOSTICO); }
     private void exigirStatus(StatusOrdemServico esperado) {
         if (status != esperado) throw new ConflitoException("Operação incompatível com o status " + status + ".");
     }

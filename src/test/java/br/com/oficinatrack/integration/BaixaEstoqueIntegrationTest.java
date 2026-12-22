@@ -58,7 +58,7 @@ class BaixaEstoqueIntegrationTest extends OrdemServicoFixture {
         decidir(c, "APROVADO")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.orcamentos[0].status").value("APROVADO"))
-                .andExpect(jsonPath("$.historico[3].novo").value("EM_EXECUCAO"))
+                .andExpect(jsonPath("$.status").value("EXECUCAO"))
                 .andExpect(jsonPath("$.historico[3].id").isNumber());
 
         assertEstoque(gestor, c.pecaId(), 6);
