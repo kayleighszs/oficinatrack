@@ -29,6 +29,7 @@ Cada mudança de status fica registrada no histórico da OS.
 | Ação | Rota | Perfis |
 |---|---|---|
 | Criar OS | `POST /ordens-servico` | GESTOR, ATENDENTE |
+| Abrir OS completa (já com itens e orçamento) | `POST /ordens-servico/abertura-completa` | GESTOR, ATENDENTE |
 | Iniciar diagnóstico | `POST /ordens-servico/{id}/diagnosticos` | GESTOR, MECANICO |
 | Adicionar serviço | `POST /ordens-servico/{id}/itens-servico` | GESTOR, MECANICO |
 | Adicionar peça | `POST /ordens-servico/{id}/itens-peca` | GESTOR, MECANICO |
@@ -168,6 +169,22 @@ curl -X POST http://localhost:8080/ordens-servico/1/cancelamentos -H "$H_JSON" -
 ```
 
 Resultado esperado no histórico: `RECEBIDA → DIAGNOSTICO → AGUARDANDO_APROVACAO → ORCAMENTO_RECUSADO → CANCELADA`.
+
+### Atalho: abrir a OS numa chamada só
+
+`POST /ordens-servico/abertura-completa` substitui os passos 6 a 10. Cliente, veículo, serviço e peça precisam já estar cadastrados:
+
+```bash
+curl -i -X POST http://localhost:8080/ordens-servico/abertura-completa -H "$H_JSON" -H "$H_AUTH" \
+  -d '{"clienteId":1,"veiculoId":1,
+       "servicos":[{"referenciaId":1,"quantidade":1}],
+       "pecas":[{"referenciaId":1,"quantidade":3}]}'
+```
+
+- É preciso informar ao menos um serviço ou uma peça.
+- A OS volta em **DIAGNOSTICO**, com o orçamento `CALCULADO`. O histórico registra `RECEBIDA → DIAGNOSTICO`.
+- Se algo falhar, a OS não é gravada.
+- Cliente, veículo, serviço ou peça inexistente ou inativo, ou veículo de outro cliente: **400**. Peça sem saldo ou item repetido: **409**.
 
 ## Erros que você pode conferir
 

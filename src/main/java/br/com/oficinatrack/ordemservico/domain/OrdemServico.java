@@ -58,7 +58,7 @@ public class OrdemServico {
     private List<Orcamento> orcamentos = new ArrayList<>();
 
     @OneToMany(mappedBy = "ordemServico", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("alteradoEm ASC")
+    @OrderBy("alteradoEm ASC, id ASC")
     private List<HistoricoStatusOrdemServico> historico = new ArrayList<>();
 
     protected OrdemServico() {}
