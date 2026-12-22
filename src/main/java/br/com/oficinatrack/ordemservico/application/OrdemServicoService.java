@@ -97,7 +97,8 @@ public class OrdemServicoService {
     @Transactional(readOnly = true)
     public Page<OrdemServicoResumoResponse> listar(StatusOrdemServico status, Long clienteId, Long veiculoId,
                                                    LocalDateTime inicio, LocalDateTime fim, Pageable pageable) {
-        return ordemRepository.buscar(status, clienteId, veiculoId, inicio, fim, pageable)
+        Pageable semSort = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        return ordemRepository.buscar(status, clienteId, veiculoId, inicio, fim, semSort)
                 .map(OrdemServicoResumoResponse::de);
     }
 

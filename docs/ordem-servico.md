@@ -43,6 +43,20 @@ Cada mudança de status fica registrada no histórico da OS.
 
 Quem não tem o perfil recebe **403**. Sem token também recebe **403**.
 
+## Como a listagem é ordenada
+
+`GET /ordens-servico` devolve a fila de trabalho da oficina, nesta ordem de status:
+
+1. `EXECUCAO`
+2. `AGUARDANDO_APROVACAO`
+3. `ORCAMENTO_RECUSADO`
+4. `DIAGNOSTICO`
+5. `RECEBIDA`
+
+Dentro de cada status, as mais antigas vêm primeiro. O parâmetro `sort` é ignorado.
+
+`FINALIZADA`, `ENTREGUE` e `CANCELADA` ficam fora da lista, mas continuam no banco. Para vê-las, informe o status: `GET /ordens-servico?status=FINALIZADA`.
+
 ## Antes de testar
 
 ### 1. Suba o projeto

@@ -57,12 +57,13 @@ class OrdemServicoServiceTest {
     }
 
     @Test
-    void deveListarComFiltros() {
+    void deveListarComFiltrosIgnorandoOSort() {
         OrdemServico os = OrdemServico.abrir(1L, 2L);
-        Pageable pageable = PageRequest.of(0, 10);
+        Pageable pageable = PageRequest.of(1, 10);
+        Pageable comSort = PageRequest.of(1, 10, Sort.by("numeroOs"));
         when(ordemRepository.buscar(any(), any(), any(), any(), any(), eq(pageable)))
-                .thenReturn(new PageImpl<>(List.of(os), pageable, 1));
-        assertEquals(1, service.listar(StatusOrdemServico.RECEBIDA, 1L, 2L, null, null, pageable).getTotalElements());
+                .thenReturn(new PageImpl<>(List.of(os), pageable, 11));
+        assertEquals(11, service.listar(StatusOrdemServico.RECEBIDA, 1L, 2L, null, null, comSort).getTotalElements());
     }
 
     @Test

@@ -102,7 +102,7 @@ public class OrdemServicoController {
             @RequestParam(required = false) Long veiculoId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime inicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim,
-            @ParameterObject @PageableDefault(sort = "criadoEm", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject @PageableDefault Pageable pageable) {
         return service.listar(status, clienteId, veiculoId, inicio, fim, pageable);
     }
 
