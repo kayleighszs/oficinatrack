@@ -17,13 +17,16 @@ public class OrdemServicoService {
     private final ClienteVeiculoPort clienteVeiculoPort;
     private final CatalogoServicoPort catalogoServicoPort;
     private final EstoquePort estoquePort;
+    private final EmailService emailService;
 
     public OrdemServicoService(OrdemServicoRepository ordemRepository, ClienteVeiculoPort clienteVeiculoPort,
-                               CatalogoServicoPort catalogoServicoPort, EstoquePort estoquePort) {
+                               CatalogoServicoPort catalogoServicoPort, EstoquePort estoquePort,
+                               EmailService emailService) {
         this.ordemRepository = ordemRepository;
         this.clienteVeiculoPort = clienteVeiculoPort;
         this.catalogoServicoPort = catalogoServicoPort;
         this.estoquePort = estoquePort;
+        this.emailService = emailService;
     }
 
     @Transactional
@@ -66,6 +69,9 @@ public class OrdemServicoService {
     public OrdemServicoResponse enviarOrcamento(Long id, Long orcamentoId) {
         OrdemServico os = buscar(id);
         os.enviarOrcamento(orcamentoId);
+        emailService.enviar(os.getStatus(), "O orçamento da OS " + os.getNumeroOs() + " está pronto. Total: R$ "
+                + os.localizarOrcamento(orcamentoId).getTotal() + ". Aguardamos a sua aprovação.",
+                clienteVeiculoPort.buscarEmail(os.getClienteId()));
         return responder(os);
     }
 
@@ -73,6 +79,9 @@ public class OrdemServicoService {
     public OrdemServicoResponse finalizar(Long id) {
         OrdemServico os = buscar(id);
         os.finalizarExecucao();
+        emailService.enviar(os.getStatus(), "O serviço da OS " + os.getNumeroOs()
+                + " foi finalizado. O veículo está pronto para retirada.",
+                clienteVeiculoPort.buscarEmail(os.getClienteId()));
         return responder(os);
     }
 

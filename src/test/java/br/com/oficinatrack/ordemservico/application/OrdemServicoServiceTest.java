@@ -22,6 +22,7 @@ class OrdemServicoServiceTest {
     @Mock ClienteVeiculoPort clienteVeiculoPort;
     @Mock CatalogoServicoPort catalogoServicoPort;
     @Mock EstoquePort estoquePort;
+    @Mock EmailService emailService;
     @InjectMocks OrdemServicoService service;
 
     @Test
@@ -34,6 +35,7 @@ class OrdemServicoServiceTest {
 
         OrdemServico os = OrdemServico.abrir(1L, 2L);
         when(ordemRepository.findById(10L)).thenReturn(Optional.of(os));
+        when(clienteVeiculoPort.buscarEmail(1L)).thenReturn("cliente@teste.com");
         service.iniciarDiagnostico(10L);
 
         when(catalogoServicoPort.buscarServicoAtivo(3L))
@@ -54,6 +56,9 @@ class OrdemServicoServiceTest {
 
         assertEquals(StatusOrdemServico.ENTREGUE, service.detalhar(10L).status());
         verify(ordemRepository, times(7)).flush();
+        verify(emailService).enviar(eq(StatusOrdemServico.AGUARDANDO_APROVACAO), contains("140.00"), eq("cliente@teste.com"));
+        verify(emailService).enviar(eq(StatusOrdemServico.FINALIZADA), contains(os.getNumeroOs()), eq("cliente@teste.com"));
+        verifyNoMoreInteractions(emailService);
     }
 
     @Test

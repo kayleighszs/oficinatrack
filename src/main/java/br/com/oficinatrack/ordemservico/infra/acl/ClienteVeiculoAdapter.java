@@ -29,4 +29,9 @@ class ClienteVeiculoAdapter implements ClienteVeiculoPort {
         if (!veiculo.getCliente().getId().equals(cliente.getId()))
             throw new RegraDeNegocioException("Veículo não pertence ao cliente informado.");
     }
+
+    @Override
+    public String buscarEmail(Long clienteId) {
+        return clienteRepository.findById(clienteId).map(Cliente::getEmail).orElse(null);
+    }
 }

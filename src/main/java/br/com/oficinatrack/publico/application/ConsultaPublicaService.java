@@ -1,6 +1,8 @@
 package br.com.oficinatrack.publico.application;
 
 import br.com.oficinatrack.ordemservico.api.dto.OrdemServicoResponse;
+import br.com.oficinatrack.ordemservico.application.EmailService;
+import br.com.oficinatrack.ordemservico.application.port.ClienteVeiculoPort;
 import br.com.oficinatrack.ordemservico.application.port.EstoquePort;
 import br.com.oficinatrack.ordemservico.application.port.EstoquePort.ConsumoPeca;
 import br.com.oficinatrack.ordemservico.domain.*;
@@ -17,12 +19,17 @@ public class ConsultaPublicaService {
     private final AcessoPublicoService acessoService;
     private final OrdemServicoRepository ordemRepository;
     private final EstoquePort estoquePort;
+    private final ClienteVeiculoPort clienteVeiculoPort;
+    private final EmailService emailService;
 
     public ConsultaPublicaService(AcessoPublicoService acessoService, OrdemServicoRepository ordemRepository,
-                                  EstoquePort estoquePort) {
+                                  EstoquePort estoquePort, ClienteVeiculoPort clienteVeiculoPort,
+                                  EmailService emailService) {
         this.acessoService = acessoService;
         this.ordemRepository = ordemRepository;
         this.estoquePort = estoquePort;
+        this.clienteVeiculoPort = clienteVeiculoPort;
+        this.emailService = emailService;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +70,9 @@ public class ConsultaPublicaService {
             estoquePort.baixar(os.getId(), orcamento.getId(), os.getItensPeca().stream()
                     .map(item -> new ConsumoPeca(item.getPecaId(), item.getQuantidade())).toList());
             os.aprovarOrcamento(orcamento);
+            emailService.enviar(os.getStatus(), "O orçamento da OS " + os.getNumeroOs()
+                    + " foi aprovado. O serviço está em execução.",
+                    clienteVeiculoPort.buscarEmail(os.getClienteId()));
         } else {
             if (orcamento.getStatus() == StatusOrcamento.RECUSADO) return OrdemServicoResponse.de(os);
             if (orcamento.getStatus() != StatusOrcamento.ENVIADO)
