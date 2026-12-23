@@ -1,2 +1,5 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+# Scripts e arquivo de exemplo são lidos pelo Bash: com CRLF o script quebra no Windows
+*.sh text eol=lf
+.env.k8s.example text eol=lf

@@ -1,18 +1,37 @@
+#!/usr/bin/env bash
+# Deploy da OficinaTrack num cluster EKS que já existe (criado pelo Terraform ou à mão).
+#
+# O que faz, em ordem: conecta o kubectl ao cluster -> build e push da imagem no ECR ->
+# Postgres no cluster -> Secrets -> Deployment, Service e HPA -> espera o rollout -> smoke test.
+# Pode ser executado de novo a qualquer momento (tudo é "kubectl apply").
+#
+# Uso (a partir da raiz do projeto, no Git Bash):
+#   cp .env.k8s.example .env.k8s     # preencha as senhas (o arquivo não vai para o Git)
+#   bash scripts/deploy-k8s.sh
+#
+# Pré-requisitos: aws CLI com credenciais válidas, kubectl, docker (aberto) e envsubst.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 if [ -f .env.k8s ]; then
   set -a
-  # shellcheck disable=SC1091
-  source .env.k8s
+  # tr tira o CR: no Windows o arquivo pode ter quebra de linha CRLF, que grudaria no fim das senhas
+  # shellcheck disable=SC1090
+  source <(tr -d '\r' < .env.k8s)
   set +a
 fi
 
 AWS_REGION="${AWS_REGION:-us-east-1}"
 CLUSTER_NAME="${CLUSTER_NAME:-oficinatrack-eks}"
 ECR_REPOSITORY="${ECR_REPOSITORY:-oficinatrack}"
-IMAGE_TAG="${IMAGE_TAG:-$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M%S)}"
+if [ -z "${IMAGE_TAG:-}" ]; then
+  IMAGE_TAG="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
+  # Com alterações não commitadas a tag do commit não mudaria e o Kubernetes não trocaria os pods
+  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    IMAGE_TAG="$IMAGE_TAG-$(date +%Y%m%d%H%M%S)"
+  fi
+fi
 SKIP_BUILD="${SKIP_BUILD:-0}" # 1 = reaproveita a imagem que já está no ECR com IMAGE_TAG
 NAMESPACE=oficina
 
@@ -29,10 +48,22 @@ done
 
 passo() { printf '\n==> %s\n' "$1"; }
 
+if [ "${SKIP_BUILD:-0}" != "1" ] && ! docker info >/dev/null 2>&1; then
+  echo "ERRO: o Docker não está rodando. Abra o Docker Desktop e tente de novo." >&2
+  exit 1
+fi
+
 passo "Conectando o kubectl ao cluster $CLUSTER_NAME ($AWS_REGION)"
 aws sts get-caller-identity --query Arn --output text
 aws eks update-kubeconfig --region "$AWS_REGION" --name "$CLUSTER_NAME" >/dev/null
 kubectl get nodes
+if ! kubectl get nodes --no-headers 2>/dev/null | grep -qw Ready; then
+  echo "ERRO: o cluster não tem nenhum nó Ready. Crie o grupo de nós antes (sem nós os pods não sobem)." >&2
+  exit 1
+fi
+if ! kubectl -n kube-system get deployment metrics-server >/dev/null 2>&1; then
+  echo "AVISO: metrics-server não encontrado. O deploy segue, mas o HPA não vai escalar sem ele." >&2
+fi
 
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 REGISTRY="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
