@@ -1,0 +1,15 @@
+# Na AWS, o tipo LoadBalancer cria um Load Balancer com DNS público
+# (o endereço aparece em EXTERNAL-IP como um hostname *.elb.amazonaws.com).
+apiVersion: v1
+kind: Service
+metadata:
+  name: oficinatrack
+  namespace: oficina
+spec:
+  type: LoadBalancer
+  selector:
+    app: oficinatrack
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

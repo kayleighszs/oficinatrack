@@ -6,6 +6,7 @@ target
 docs
 *.md
 *.iml
+k8s
 .env
 .env.*
 !.env.example

@@ -1,0 +1,75 @@
+# SOMENTE para testar os manifestos num cluster local (kind / Docker Desktop).
+# Na nuvem, use um banco gerenciado (ex.: RDS) e aponte o DB_URL do Secret para ele.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres-credentials
+  namespace: oficina
+type: Opaque
+stringData:
+  username: postgres
+  password: postgres-local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: oficina
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: oficina
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine # mesma versão do docker-compose
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: oficina
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "oficina"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

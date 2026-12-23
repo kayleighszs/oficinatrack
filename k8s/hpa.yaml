@@ -1,0 +1,39 @@
+# Escala os pods entre 2 e 5 conforme CPU e memória (exige metrics-server no cluster).
+# Percentuais calculados sobre os "requests" do deployment.yaml:
+#   CPU 60% de 250m  => escala quando a média passa de ~150m por pod
+#   Memória 90% de 768Mi => ~690Mi por pod (a JVM raramente devolve memória,
+#   por isso o alvo é alto; se o HPA ficar "esticado" sem carga, aumente o request)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: oficinatrack
+  namespace: oficina
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: oficinatrack
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 90
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0 # sobe rápido (bom para pico e para a demo)
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 120 # desce com calma

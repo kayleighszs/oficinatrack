@@ -115,6 +115,23 @@ docker compose down            # para os containers (mantém os dados)
 docker compose down -v         # para e APAGA os dados do banco
 ```
 
+### Health checks
+
+Endpoints públicos (sem token), usados pelo healthcheck do compose e pelas probes do Kubernetes:
+
+| Endpoint | Uso | Retorna `DOWN` quando |
+|---|---|---|
+| `/actuator/health/liveness` | Processo vivo (o orquestrador reinicia se falhar) | A aplicação travou |
+| `/actuator/health/readiness` | Pronto para receber tráfego | O banco de dados está inacessível |
+| `/actuator/health` | Visão geral | Algum dos anteriores falhou |
+
+Os demais endpoints do Actuator não são expostos.
+
+## Kubernetes
+
+- [k8s/README.md](k8s/README.md): manifestos (Deployment, Service, ConfigMap, Secret, HPA) e como testá-los num cluster local.
+- [.github/workflows/ci.yml](.github/workflows/ci.yml): pipeline com build, testes, imagem no ECR e deploy no EKS.
+
 ### Configuração (`.env`)
 
 Todas as variáveis têm exemplo em [.env.example](.env.example).

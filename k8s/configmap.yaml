@@ -1,0 +1,13 @@
+# Variáveis NÃO sensíveis. Os nomes são os mesmos do .env / docker-compose.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oficinatrack-config
+  namespace: oficina
+data:
+  JWT_EXPIRATION: "1800000"
+  PUBLIC_ACCESS_EXPIRATION_DAYS: "7"
+  OPENAPI_ENABLED: "true"
+  GESTOR_USERNAME: "gestor"
+  ATENDENTE_USERNAME: "atendente"
+  MECANICO_USERNAME: "mecanico"

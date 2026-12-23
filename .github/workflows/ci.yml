@@ -1,11 +1,20 @@
-name: CI
+name: CI/CD
 
 on:
   pull_request:
   push:
     branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  # ---------- 1. Build + testes (todo PR e todo push) ----------
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -20,3 +29,111 @@ jobs:
         env:
           JWT_SECRET: test-secret-with-at-least-thirty-two-characters
         run: ./mvnw --batch-mode verify
+      - name: Relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+
+  # ---------- 2. Imagem Docker no ECR (só na master, depois que a AWS estiver configurada) ----------
+  image:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && vars.EKS_CLUSTER_NAME != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      image: ${{ steps.tag.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      # AWS Academy: chaves temporárias do Learner Lab (expiram a cada sessão; veja o guia de deploy)
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - id: tag
+        name: Define a tag da imagem (SHA do commit)
+        run: echo "image=${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: Build e push
+        run: |
+          docker build -t "${{ steps.tag.outputs.image }}" .
+          docker push "${{ steps.tag.outputs.image }}"
+
+  # ---------- 3. Deploy no EKS ----------
+  deploy:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # AWS Academy: chaves temporárias do Learner Lab (expiram a cada sessão; veja o guia de deploy)
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Conecta o kubectl ao cluster
+        run: aws eks update-kubeconfig --region "${{ vars.AWS_REGION }}" --name "${{ vars.EKS_CLUSTER_NAME }}"
+
+      - name: Namespace e ConfigMap
+        run: |
+          kubectl apply -f k8s/00-namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+
+      - name: Deploy do banco (PostgreSQL no cluster)
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          kubectl create secret generic postgres-credentials -n oficina \
+            --from-literal=username=postgres \
+            --from-literal=password="${DB_PASSWORD}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply -f k8s/postgres.yaml
+          kubectl -n oficina rollout status statefulset/postgres --timeout=180s
+
+      - name: Secret da aplicação (valores vêm dos GitHub Secrets)
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GESTOR_PASSWORD: ${{ secrets.GESTOR_PASSWORD }}
+          ATENDENTE_PASSWORD: ${{ secrets.ATENDENTE_PASSWORD }}
+          MECANICO_PASSWORD: ${{ secrets.MECANICO_PASSWORD }}
+        run: |
+          kubectl create secret generic oficinatrack-secrets -n oficina \
+            --from-literal=DB_URL="jdbc:postgresql://postgres:5432/oficina" \
+            --from-literal=DB_USERNAME=postgres \
+            --from-literal=DB_PASSWORD="${DB_PASSWORD}" \
+            --from-literal=JWT_SECRET="${JWT_SECRET}" \
+            --from-literal=GESTOR_PASSWORD="${GESTOR_PASSWORD}" \
+            --from-literal=ATENDENTE_PASSWORD="${ATENDENTE_PASSWORD}" \
+            --from-literal=MECANICO_PASSWORD="${MECANICO_PASSWORD}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Aplica Deployment, Service e HPA
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          envsubst '${IMAGE}' < k8s/deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/service.yaml
+          kubectl apply -f k8s/hpa.yaml
+
+      - name: Aguarda o rollout (as migrations do Flyway rodam no startup)
+        run: kubectl -n oficina rollout status deployment/oficinatrack --timeout=300s
+
+      - name: Smoke test
+        run: |
+          # Na AWS o load balancer expõe um hostname (não um IP); o DNS leva alguns minutos
+          for i in $(seq 1 30); do
+            HOST=$(kubectl -n oficina get svc oficinatrack -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+            [ -n "$HOST" ] && break
+            sleep 10
+          done
+          echo "URL da aplicação: http://${HOST}"
+          curl --fail --silent --show-error --retry 30 --retry-delay 10 --retry-all-errors \
+            "http://${HOST}/actuator/health/readiness"
+          echo "### Deploy concluído: http://${HOST}/swagger-ui/index.html" >> "$GITHUB_STEP_SUMMARY"

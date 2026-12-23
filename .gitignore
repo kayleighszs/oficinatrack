@@ -34,6 +34,7 @@ build/
 # Local environment files containing secrets
 .env
 .env.local
+.env.k8s
 
 ### macOS ###
 .DS_Store

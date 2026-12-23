@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oficinatrack
+  namespace: oficina
+  labels:
+    app: oficinatrack
+spec:
+  # Sem "replicas": quem controla a quantidade de pods é o HPA (hpa.yaml).
+  # Se declarado, cada "kubectl apply" resetaria a contagem e brigaria com o autoscaler.
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # só derruba um pod antigo depois que o novo está pronto
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: oficinatrack
+  template:
+    metadata:
+      labels:
+        app: oficinatrack
+    spec:
+      terminationGracePeriodSeconds: 40 # maior que os 30s de graceful shutdown do Spring
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: app
+          # ${IMAGE} é substituído com envsubst pela pipeline (ex.: <ecr>/oficinatrack:<sha>)
+          image: ${IMAGE}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: oficinatrack-config
+            - secretRef:
+                name: oficinatrack-secrets
+          resources:
+            # requests: reserva usada pelo scheduler e BASE do cálculo de % do HPA.
+            # A app usa ~450Mi em repouso; 768Mi deixa folga para a métrica de memória.
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            # limits: teto. Passar do limite de memória mata o pod (OOMKilled).
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe: # dá tempo para a JVM e o Flyway subirem (até 3 min)
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe: # fora do balanceamento enquanto o banco não responde
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe: # reinicia o container se a aplicação travar
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3

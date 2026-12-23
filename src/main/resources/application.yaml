@@ -16,6 +16,26 @@ spring:
   flyway:
     baseline-on-migrate: true
     baseline-version: 1
+  lifecycle:
+    # Tempo para terminar as requisições em andamento quando o pod recebe SIGTERM
+    timeout-per-shutdown-phase: 30s
+server:
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      # Expõe /actuator/health/liveness e /readiness também fora do Kubernetes (docker compose)
+      probes:
+        enabled: true
+      group:
+        readiness:
+          # O pod só recebe tráfego quando o banco responde
+          include: readinessState,db
 api:
   security:
     token:

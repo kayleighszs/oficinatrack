@@ -41,7 +41,8 @@ services:
     ports:
       - "${APP_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost 8080 || exit 1"]
+      # Mesmo endpoint da readinessProbe do Kubernetes: só fica healthy com o banco acessível
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 12

@@ -1,0 +1,75 @@
+# PostgreSQL dentro do cluster, para ambientes sem banco gerenciado (ex.: AWS Academy).
+#
+# ATENÇÃO: os dados ficam em um volume temporário (emptyDir). Se o pod do banco for
+# recriado, o banco volta vazio: o Flyway recria as tabelas e o DataSeeder recria os
+# usuários no próximo start da aplicação. Aceitável para demonstração; NÃO use em produção.
+# Para persistir, instale o add-on "Amazon EBS CSI Driver" e troque o emptyDir por um
+# volumeClaimTemplates (veja k8s/local/postgres.yaml).
+#
+# O Secret "postgres-credentials" NÃO fica no Git: crie com
+#   kubectl create secret generic postgres-credentials -n oficina \
+#     --from-literal=username=postgres --from-literal=password='<senha>'
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: oficina
+spec:
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: oficina
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine # mesma versão do docker-compose
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: oficina
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "oficina"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          emptyDir: {}
