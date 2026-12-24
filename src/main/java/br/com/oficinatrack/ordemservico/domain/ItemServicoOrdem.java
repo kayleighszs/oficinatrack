@@ -1,44 +1,34 @@
 package br.com.oficinatrack.ordemservico.domain;
 
-import jakarta.persistence.*;
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "itens_servico_ordem", uniqueConstraints =
-        @UniqueConstraint(name = "uk_item_servico_ordem", columnNames = {"ordem_servico_id", "servico_id"}))
 public class ItemServicoOrdem {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private final Long id;
+    private final Long servicoId;
+    private final String descricao;
+    private final BigDecimal valorUnitario;
+    private final Integer quantidade;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ordem_servico_id", nullable = false)
-    private OrdemServico ordemServico;
-
-    @Column(name = "servico_id", nullable = false)
-    private Long servicoId;
-
-    @Column(nullable = false, length = 150)
-    private String descricao;
-
-    @Column(name = "valor_unitario", nullable = false, precision = 12, scale = 2)
-    private BigDecimal valorUnitario;
-
-    @Column(nullable = false)
-    private Integer quantidade;
-
-    protected ItemServicoOrdem() {}
-
-    ItemServicoOrdem(OrdemServico ordemServico, Long servicoId, String descricao,
-                     BigDecimal valorUnitario, Integer quantidade) {
-        this.ordemServico = ordemServico;
+    private ItemServicoOrdem(Long id, Long servicoId, String descricao, BigDecimal valorUnitario, Integer quantidade) {
+        this.id = id;
         this.servicoId = servicoId;
         this.descricao = descricao;
         this.valorUnitario = valorUnitario;
         this.quantidade = quantidade;
     }
 
+    static ItemServicoOrdem novo(Long servicoId, String descricao, BigDecimal valorUnitario, Integer quantidade) {
+        return new ItemServicoOrdem(null, servicoId, descricao, valorUnitario, quantidade);
+    }
+
+    /** Recria um item já gravado, sem validar de novo. */
+    public static ItemServicoOrdem reconstituir(Long id, Long servicoId, String descricao, BigDecimal valorUnitario,
+                                                Integer quantidade) {
+        return new ItemServicoOrdem(id, servicoId, descricao, valorUnitario, quantidade);
+    }
+
     public BigDecimal subtotal() { return valorUnitario.multiply(BigDecimal.valueOf(quantidade)); }
+
     public Long getId() { return id; }
     public Long getServicoId() { return servicoId; }
     public String getDescricao() { return descricao; }

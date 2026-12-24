@@ -1,67 +1,41 @@
 package br.com.oficinatrack.ordemservico.domain;
 
 import br.com.oficinatrack.shared.exception.ConflitoException;
+import br.com.oficinatrack.shared.exception.RecursoNaoEncontradoException;
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
-import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
-@Entity
-@Table(name = "ordens_servico")
 public class OrdemServico {
     private static final Set<StatusOrdemServico> CANCELAVEIS = EnumSet.of(StatusOrdemServico.RECEBIDA,
             StatusOrdemServico.DIAGNOSTICO, StatusOrdemServico.AGUARDANDO_APROVACAO,
             StatusOrdemServico.ORCAMENTO_RECUSADO);
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @Column(name = "numero_os", nullable = false, unique = true, length = 24)
+    private Long versao;
     private String numeroOs;
-
-    @Column(name = "cliente_id", nullable = false)
     private Long clienteId;
-
-    @Column(name = "veiculo_id", nullable = false)
     private Long veiculoId;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     private StatusOrdemServico status;
-
-    @Column(name = "motivo_cancelamento", length = 500)
     private String motivoCancelamento;
-
-    @Column(name = "cancelado_em")
     private LocalDateTime canceladoEm;
-
-    @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
-
-    @Column(name = "atualizado_em", nullable = false)
     private LocalDateTime atualizadoEm;
+    private final List<ItemServicoOrdem> itensServico = new ArrayList<>();
+    private final List<ItemPecaOrdem> itensPeca = new ArrayList<>();
+    private final List<Orcamento> orcamentos = new ArrayList<>();
+    private final List<HistoricoStatusOrdemServico> historico = new ArrayList<>();
 
-    @Version
-    private Long versaoRegistro;
-
-    @OneToMany(mappedBy = "ordemServico", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ItemServicoOrdem> itensServico = new ArrayList<>();
-
-    @OneToMany(mappedBy = "ordemServico", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ItemPecaOrdem> itensPeca = new ArrayList<>();
-
-    @OneToMany(mappedBy = "ordemServico", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("versao ASC")
-    private List<Orcamento> orcamentos = new ArrayList<>();
-
-    @OneToMany(mappedBy = "ordemServico", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("alteradoEm ASC, id ASC")
-    private List<HistoricoStatusOrdemServico> historico = new ArrayList<>();
-
-    protected OrdemServico() {}
+    private OrdemServico() {}
 
     public static OrdemServico abrir(Long clienteId, Long veiculoId) {
         OrdemServico os = new OrdemServico();
@@ -73,15 +47,30 @@ public class OrdemServico {
         return os;
     }
 
-    @PrePersist
-    void aoCriar() {
-        LocalDateTime agora = LocalDateTime.now();
-        criadoEm = agora;
-        atualizadoEm = agora;
+    /** Recria uma ordem já gravada, com versão e filhos, sem validar de novo. */
+    public static OrdemServico reconstituir(Long id, Long versao, String numeroOs, Long clienteId, Long veiculoId,
+                                            StatusOrdemServico status, String motivoCancelamento,
+                                            LocalDateTime canceladoEm, LocalDateTime criadoEm,
+                                            LocalDateTime atualizadoEm, List<ItemServicoOrdem> itensServico,
+                                            List<ItemPecaOrdem> itensPeca, List<Orcamento> orcamentos,
+                                            List<HistoricoStatusOrdemServico> historico) {
+        OrdemServico os = new OrdemServico();
+        os.id = id;
+        os.versao = versao;
+        os.numeroOs = numeroOs;
+        os.clienteId = clienteId;
+        os.veiculoId = veiculoId;
+        os.status = status;
+        os.motivoCancelamento = motivoCancelamento;
+        os.canceladoEm = canceladoEm;
+        os.criadoEm = criadoEm;
+        os.atualizadoEm = atualizadoEm;
+        os.itensServico.addAll(itensServico);
+        os.itensPeca.addAll(itensPeca);
+        os.orcamentos.addAll(orcamentos);
+        os.historico.addAll(historico);
+        return os;
     }
-
-    @PreUpdate
-    void aoAtualizar() { atualizadoEm = LocalDateTime.now(); }
 
     public void iniciarDiagnostico() { transicionar(StatusOrdemServico.RECEBIDA, StatusOrdemServico.DIAGNOSTICO); }
 
@@ -91,7 +80,7 @@ public class OrdemServico {
             throw new ConflitoException("Serviço já incluído na ordem.");
         validarQuantidade(quantidade);
         invalidarOrcamentoCalculado();
-        itensServico.add(new ItemServicoOrdem(this, id, descricao, valor, quantidade));
+        itensServico.add(ItemServicoOrdem.novo(id, descricao, valor, quantidade));
         marcarAtualizada();
     }
 
@@ -101,7 +90,7 @@ public class OrdemServico {
             throw new ConflitoException("Peça já incluída na ordem.");
         validarQuantidade(quantidade);
         invalidarOrcamentoCalculado();
-        itensPeca.add(new ItemPecaOrdem(this, id, descricao, valor, quantidade));
+        itensPeca.add(ItemPecaOrdem.novo(id, descricao, valor, quantidade));
         marcarAtualizada();
     }
 
@@ -113,7 +102,7 @@ public class OrdemServico {
         BigDecimal total = itensServico.stream().map(ItemServicoOrdem::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add)
                 .add(itensPeca.stream().map(ItemPecaOrdem::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add))
                 .setScale(2, RoundingMode.HALF_UP);
-        Orcamento orcamento = new Orcamento(this, orcamentos.size() + 1, total);
+        Orcamento orcamento = Orcamento.calcular(orcamentos.size() + 1, total);
         orcamentos.add(orcamento);
         marcarAtualizada();
         return orcamento;
@@ -141,6 +130,7 @@ public class OrdemServico {
     }
 
     public void finalizarExecucao() { transicionar(StatusOrdemServico.EXECUCAO, StatusOrdemServico.FINALIZADA); }
+
     public void confirmarEntrega() { transicionar(StatusOrdemServico.FINALIZADA, StatusOrdemServico.ENTREGUE); }
 
     // só antes da aprovação: depois dela já houve baixa de estoque, que não é estornada
@@ -161,6 +151,18 @@ public class OrdemServico {
                 .orElseThrow(() -> new ConflitoException("Orçamento não pertence à ordem de serviço."));
     }
 
+    /** Orçamento que o cliente pode ver pelo acesso público; os que ele nunca recebeu não existem para ele. */
+    public Orcamento localizarOrcamentoApresentado(Long id) {
+        return orcamentos.stream().filter(o -> Objects.equals(o.getId(), id)).findFirst()
+                .filter(Orcamento::apresentadoAoCliente)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Orçamento não encontrado."));
+    }
+
+    /** Último orçamento enviado ao cliente que segue aguardando ou já foi decidido. */
+    public Optional<Orcamento> orcamentoAtualDoCliente() {
+        return orcamentos.stream().filter(Orcamento::aguardandoOuDecidido).reduce((anterior, seguinte) -> seguinte);
+    }
+
     private void transicionar(StatusOrdemServico origem, StatusOrdemServico destino) {
         exigirStatus(origem);
         alterarStatus(destino);
@@ -174,23 +176,27 @@ public class OrdemServico {
     }
 
     private void registrarHistorico(StatusOrdemServico anterior, StatusOrdemServico novo) {
-        historico.add(new HistoricoStatusOrdemServico(this, anterior, novo));
+        historico.add(HistoricoStatusOrdemServico.registrar(anterior, novo));
     }
 
     private void marcarAtualizada() { atualizadoEm = LocalDateTime.now(); }
 
     private void exigirDiagnostico() { exigirStatus(StatusOrdemServico.DIAGNOSTICO); }
+
     private void exigirStatus(StatusOrdemServico esperado) {
         if (status != esperado) throw new ConflitoException("Operação incompatível com o status " + status + ".");
     }
+
     private void validarQuantidade(Integer quantidade) {
         if (quantidade == null || quantidade <= 0) throw new IllegalArgumentException("Quantidade deve ser maior que zero.");
     }
+
     private void invalidarOrcamentoCalculado() {
         orcamentos.stream().filter(o -> o.getStatus() == StatusOrcamento.CALCULADO).forEach(Orcamento::substituir);
     }
 
     public Long getId() { return id; }
+    public Long getVersao() { return versao; }
     public String getNumeroOs() { return numeroOs; }
     public Long getClienteId() { return clienteId; }
     public Long getVeiculoId() { return veiculoId; }

@@ -1,39 +1,35 @@
 package br.com.oficinatrack.publico.domain;
 
-import br.com.oficinatrack.ordemservico.domain.OrdemServico;
-import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "acessos_publicos_ordem_servico")
+/** Credencial de consulta pública de uma ordem de serviço. Guarda só o hash do token, nunca o token. */
 public class AcessoPublicoOrdemServico {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ordem_servico_id", nullable = false)
-    private OrdemServico ordemServico;
-
-    @Column(name = "token_hash", nullable = false, unique = true, length = 64)
-    private String tokenHash;
-
-    @Column(name = "criado_em", nullable = false)
-    private LocalDateTime criadoEm;
-
-    @Column(name = "expira_em", nullable = false)
-    private LocalDateTime expiraEm;
-
-    @Column(name = "revogado_em")
+    private final Long id;
+    private final Long ordemServicoId;
+    private final String tokenHash;
+    private final LocalDateTime criadoEm;
+    private final LocalDateTime expiraEm;
     private LocalDateTime revogadoEm;
 
-    protected AcessoPublicoOrdemServico() {}
-
-    public AcessoPublicoOrdemServico(OrdemServico ordemServico, String tokenHash, LocalDateTime expiraEm) {
-        this.ordemServico = ordemServico;
+    private AcessoPublicoOrdemServico(Long id, Long ordemServicoId, String tokenHash, LocalDateTime criadoEm,
+                                      LocalDateTime expiraEm, LocalDateTime revogadoEm) {
+        this.id = id;
+        this.ordemServicoId = ordemServicoId;
         this.tokenHash = tokenHash;
-        this.criadoEm = LocalDateTime.now();
+        this.criadoEm = criadoEm;
         this.expiraEm = expiraEm;
+        this.revogadoEm = revogadoEm;
+    }
+
+    public static AcessoPublicoOrdemServico emitir(Long ordemServicoId, String tokenHash, LocalDateTime expiraEm) {
+        return new AcessoPublicoOrdemServico(null, ordemServicoId, tokenHash, LocalDateTime.now(), expiraEm, null);
+    }
+
+    /** Recria um acesso já gravado. */
+    public static AcessoPublicoOrdemServico reconstituir(Long id, Long ordemServicoId, String tokenHash,
+                                                         LocalDateTime criadoEm, LocalDateTime expiraEm,
+                                                         LocalDateTime revogadoEm) {
+        return new AcessoPublicoOrdemServico(id, ordemServicoId, tokenHash, criadoEm, expiraEm, revogadoEm);
     }
 
     public void revogar() {
@@ -45,7 +41,9 @@ public class AcessoPublicoOrdemServico {
     }
 
     public Long getId() { return id; }
-    public OrdemServico getOrdemServico() { return ordemServico; }
+    public Long getOrdemServicoId() { return ordemServicoId; }
     public String getTokenHash() { return tokenHash; }
+    public LocalDateTime getCriadoEm() { return criadoEm; }
     public LocalDateTime getExpiraEm() { return expiraEm; }
+    public LocalDateTime getRevogadoEm() { return revogadoEm; }
 }

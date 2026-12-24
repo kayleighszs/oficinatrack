@@ -2,11 +2,11 @@ package br.com.oficinatrack.auth.infra;
 
 import br.com.oficinatrack.auth.application.JwtService;
 import br.com.oficinatrack.auth.application.UserDetailsServiceImpl;
-import br.com.oficinatrack.ordemservico.api.dto.OrdemServicoResponse;
+import br.com.oficinatrack.ordemservico.application.port.in.DecisaoOrcamento;
+import br.com.oficinatrack.ordemservico.application.port.in.OrdemServicoResult;
 import br.com.oficinatrack.ordemservico.domain.OrdemServico;
-import br.com.oficinatrack.publico.api.WebhookOrcamentoController;
-import br.com.oficinatrack.publico.api.dto.DecisaoOrcamentoRequest;
-import br.com.oficinatrack.publico.application.ConsultaPublicaService;
+import br.com.oficinatrack.publico.adapter.in.web.WebhookOrcamentoController;
+import br.com.oficinatrack.publico.application.port.in.ConsultaPublicaUseCase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WebhookSecurityTest {
 
     @Autowired MockMvc mockMvc;
-    @MockitoBean ConsultaPublicaService service;
+    @MockitoBean ConsultaPublicaUseCase service;
     @MockitoBean JwtService jwtService;
     @MockitoBean UserDetailsServiceImpl userDetailsService;
 
@@ -42,9 +42,8 @@ class WebhookSecurityTest {
     @Test
     @DisplayName("com a chave certa registra a decisão")
     void chaveCerta() throws Exception {
-        when(service.registrarDecisao("OS-1", 7L,
-                new DecisaoOrcamentoRequest(DecisaoOrcamentoRequest.Decisao.APROVADO, null)))
-                .thenReturn(OrdemServicoResponse.de(OrdemServico.abrir(1L, 2L)));
+        when(service.registrarDecisao("OS-1", 7L, DecisaoOrcamento.APROVADO, null))
+                .thenReturn(OrdemServicoResult.de(OrdemServico.abrir(1L, 2L)));
 
         mockMvc.perform(notificar("{\"decisao\":\"APROVADO\"}").header("X-Webhook-Key", "chave-do-teste"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.numeroOs").isNotEmpty());

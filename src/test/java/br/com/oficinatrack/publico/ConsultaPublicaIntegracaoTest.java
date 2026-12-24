@@ -10,11 +10,16 @@ import br.com.oficinatrack.estoque.application.port.in.GerenciarPecasUseCase;
 import br.com.oficinatrack.estoque.application.port.in.PecaResult;
 import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.JdbcTemplate;
-import br.com.oficinatrack.ordemservico.domain.*;
-import br.com.oficinatrack.ordemservico.infra.OrdemServicoRepository;
-import br.com.oficinatrack.publico.api.dto.*;
-import br.com.oficinatrack.publico.application.*;
-import br.com.oficinatrack.relatorios.application.RelatorioService;
+import br.com.oficinatrack.ordemservico.application.port.in.CriarOrdemServicoCommand;
+import br.com.oficinatrack.ordemservico.application.port.in.DecisaoOrcamento;
+import br.com.oficinatrack.ordemservico.application.port.in.GerenciarOrdensServicoUseCase;
+import br.com.oficinatrack.ordemservico.application.port.in.ItemSolicitado;
+import br.com.oficinatrack.ordemservico.application.port.in.OrdemServicoResult;
+import br.com.oficinatrack.ordemservico.domain.StatusOrdemServico;
+import br.com.oficinatrack.publico.application.port.in.AcessoPublicoResult;
+import br.com.oficinatrack.publico.application.port.in.ConsultaPublicaUseCase;
+import br.com.oficinatrack.publico.application.port.in.GerenciarAcessosPublicosUseCase;
+import br.com.oficinatrack.relatorios.application.port.in.ConsultarRelatoriosUseCase;
 import br.com.oficinatrack.veiculo.application.port.in.CadastrarVeiculoCommand;
 import br.com.oficinatrack.veiculo.application.port.in.GerenciarVeiculosUseCase;
 import br.com.oficinatrack.veiculo.application.port.in.VeiculoResult;
@@ -36,10 +41,10 @@ class ConsultaPublicaIntegracaoTest {
     @Autowired ConsultarPecasUseCase consultarPecas;
     @Autowired EntityManager entityManager;
     @Autowired JdbcTemplate jdbc;
-    @Autowired OrdemServicoRepository ordemRepository;
-    @Autowired AcessoPublicoService acessoService;
-    @Autowired ConsultaPublicaService consultaService;
-    @Autowired RelatorioService relatorioService;
+    @Autowired GerenciarOrdensServicoUseCase gerenciarOrdens;
+    @Autowired GerenciarAcessosPublicosUseCase acessoService;
+    @Autowired ConsultaPublicaUseCase consultaService;
+    @Autowired ConsultarRelatoriosUseCase relatorioService;
 
     @Test
     void deveAprovarOrcamentoEBaixarEstoqueUmaUnicaVez() {
@@ -52,30 +57,25 @@ class ConsultaPublicaIntegracaoTest {
         PecaResult peca = gerenciarPecas.cadastrar(
                 new CadastrarPecaCommand("Filtro", new BigDecimal("20.00"), 10, 2));
 
-        OrdemServico os = OrdemServico.abrir(cliente.id(), veiculo.id());
-        os.iniciarDiagnostico();
-        os.adicionarPeca(peca.id(), peca.nome(), peca.valorUnitario(), 3);
-        Orcamento orcamento = os.calcularOrcamento();
-        ordemRepository.saveAndFlush(os);
-        os.enviarOrcamento(orcamento.getId());
-        ordemRepository.saveAndFlush(os);
+        long osId = gerenciarOrdens.criar(new CriarOrdemServicoCommand(cliente.id(), veiculo.id())).id();
+        gerenciarOrdens.iniciarDiagnostico(osId);
+        gerenciarOrdens.adicionarPeca(osId, new ItemSolicitado(peca.id(), 3));
+        Long orcamentoId = gerenciarOrdens.calcularOrcamento(osId).orcamentos().getFirst().id();
+        String numeroOs = gerenciarOrdens.enviarOrcamento(osId, orcamentoId).numeroOs();
 
-        AcessoPublicoResponse acesso = acessoService.emitir(os.getId());
-        DecisaoOrcamentoRequest decisao = new DecisaoOrcamentoRequest(
-                DecisaoOrcamentoRequest.Decisao.APROVADO, null);
+        AcessoPublicoResult acesso = acessoService.emitir(osId);
 
-        consultaService.decidir("Bearer " + acesso.token(), os.getNumeroOs(), orcamento.getId(), decisao);
-        consultaService.decidir("Bearer " + acesso.token(), os.getNumeroOs(), orcamento.getId(), decisao);
+        consultaService.decidir("Bearer " + acesso.token(), numeroOs, orcamentoId, DecisaoOrcamento.APROVADO, null);
+        OrdemServicoResult decidida = consultaService.decidir("Bearer " + acesso.token(), numeroOs, orcamentoId,
+                DecisaoOrcamento.APROVADO, null);
 
-        assertEquals(StatusOrdemServico.EXECUCAO, os.getStatus());
+        assertEquals(StatusOrdemServico.EXECUCAO, decidida.status());
         assertEquals(7, consultarPecas.buscarPorId(peca.id()).quantidadeEstoque());
         entityManager.flush();
         assertEquals(1, jdbc.queryForObject("select count(*) from movimentacao_estoque", Integer.class));
 
-        os.finalizarExecucao();
-        os.confirmarEntrega();
-        ordemRepository.flush();
-        assertEquals(StatusOrdemServico.ENTREGUE, os.getStatus());
+        gerenciarOrdens.finalizar(osId);
+        assertEquals(StatusOrdemServico.ENTREGUE, gerenciarOrdens.entregar(osId).status());
         assertEquals(1L, relatorioService.tempoMedioExecucao().quantidadeOrdens());
         assertNotNull(relatorioService.tempoMedioExecucao().segundosMedios());
     }
