@@ -1,8 +1,9 @@
 package br.com.oficinatrack.publico;
 
 import br.com.oficinatrack.TestcontainersConfiguration;
-import br.com.oficinatrack.cliente.domain.*;
-import br.com.oficinatrack.cliente.infra.ClienteRepository;
+import br.com.oficinatrack.cliente.application.port.in.CadastrarClienteCommand;
+import br.com.oficinatrack.cliente.application.port.in.ClienteResult;
+import br.com.oficinatrack.cliente.application.port.in.GerenciarClientesUseCase;
 import br.com.oficinatrack.estoque.domain.Peca;
 import br.com.oficinatrack.estoque.infrastructure.*;
 import br.com.oficinatrack.ordemservico.domain.*;
@@ -10,8 +11,9 @@ import br.com.oficinatrack.ordemservico.infra.OrdemServicoRepository;
 import br.com.oficinatrack.publico.api.dto.*;
 import br.com.oficinatrack.publico.application.*;
 import br.com.oficinatrack.relatorios.application.RelatorioService;
-import br.com.oficinatrack.veiculo.domain.*;
-import br.com.oficinatrack.veiculo.infra.VeiculoRepository;
+import br.com.oficinatrack.veiculo.application.port.in.CadastrarVeiculoCommand;
+import br.com.oficinatrack.veiculo.application.port.in.GerenciarVeiculosUseCase;
+import br.com.oficinatrack.veiculo.application.port.in.VeiculoResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(properties = "api.security.token.secret=segredo-de-testes-com-trinta-e-dois-caracteres")
 @Transactional
 class ConsultaPublicaIntegracaoTest {
-    @Autowired ClienteRepository clienteRepository;
-    @Autowired VeiculoRepository veiculoRepository;
+    @Autowired GerenciarClientesUseCase gerenciarClientes;
+    @Autowired GerenciarVeiculosUseCase gerenciarVeiculos;
     @Autowired PecaRepository pecaRepository;
     @Autowired OrdemServicoRepository ordemRepository;
     @Autowired MovimentacaoEstoqueRepository movimentacaoRepository;
@@ -35,24 +37,16 @@ class ConsultaPublicaIntegracaoTest {
 
     @Test
     void deveAprovarOrcamentoEBaixarEstoqueUmaUnicaVez() {
-        Cliente cliente = new Cliente();
-        cliente.setNome("Cliente Teste");
-        cliente.setCpfCnpj("52998224725");
-        cliente.setTipoPessoa(TipoPessoa.FISICA);
-        cliente = clienteRepository.saveAndFlush(cliente);
+        ClienteResult cliente = gerenciarClientes.cadastrar(
+                new CadastrarClienteCommand("Cliente Teste", "52998224725", null, null));
 
-        Veiculo veiculo = new Veiculo();
-        veiculo.setMarca("Fiat");
-        veiculo.setModelo("Uno");
-        veiculo.setAno(2020);
-        veiculo.setPlaca(new Placa("ABC1D23"));
-        veiculo.setCliente(cliente);
-        veiculo = veiculoRepository.saveAndFlush(veiculo);
+        VeiculoResult veiculo = gerenciarVeiculos.cadastrar(
+                new CadastrarVeiculoCommand(cliente.id(), "ABC1D23", "Fiat", "Uno", 2020));
 
         Peca peca = pecaRepository.saveAndFlush(Peca.cadastrar(
                 "Filtro", new BigDecimal("20.00"), 10, 2));
 
-        OrdemServico os = OrdemServico.abrir(cliente.getId(), veiculo.getId());
+        OrdemServico os = OrdemServico.abrir(cliente.id(), veiculo.id());
         os.iniciarDiagnostico();
         os.adicionarPeca(peca.getId(), peca.getNome(), peca.getValorUnitario(), 3);
         Orcamento orcamento = os.calcularOrcamento();

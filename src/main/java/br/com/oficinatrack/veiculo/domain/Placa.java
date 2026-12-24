@@ -1,8 +1,6 @@
 package br.com.oficinatrack.veiculo.domain;
 
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
-import jakarta.persistence.Column;
-import jakarta.persistence.Embeddable;
 
 import java.util.List;
 import java.util.Locale;
@@ -10,7 +8,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-@Embeddable
 public class Placa {
     private static final Pattern FORMATO_ANTIGO = Pattern.compile("^[A-Z]{3}[0-9]{4}$");
     private static final Pattern FORMATO_MERCOSUL = Pattern.compile("^[A-Z]{3}[0-9][A-Z][0-9]{2}$");
@@ -19,10 +16,8 @@ public class Placa {
     // na conversão para Mercosul o 2º número vira letra: 0->A, 1->B, ..., 9->J
     private static final int POSICAO_CONVERTIDA = 4;
 
-    @Column(name = "placa", length = 10, unique = true, nullable = false)
-    private String value;
+    private final String value;
 
-    protected Placa() { this.value = null; }
 
     public Placa(String value) {
         if (value == null || value.isBlank()) {
@@ -34,6 +29,17 @@ public class Placa {
                     "Placa inválida: " + value + ". Formatos aceitos: AAA9999 (antigo) ou AAA9A99 (Mercosul)");
         }
         this.value = normalizada;
+    }
+
+    private Placa(String valorGravado, boolean jaNormalizado) {
+        this.value = valorGravado;
+    }
+
+    /**
+     * Recria a placa gravada sem revalidar o formato, como acontecia na leitura pelo JPA.
+     */
+    public static Placa reconstituir(String valorGravado) {
+        return new Placa(valorGravado, true);
     }
 
     public String getValue() { return value; }
