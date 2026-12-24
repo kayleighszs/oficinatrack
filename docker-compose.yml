@@ -37,6 +37,14 @@ services:
       MECANICO_USERNAME: ${MECANICO_USERNAME:-}
       MECANICO_PASSWORD: ${MECANICO_PASSWORD:-}
       PUBLIC_ACCESS_EXPIRATION_DAYS: ${PUBLIC_ACCESS_EXPIRATION_DAYS:-7}
+      # Vazia, o webhook recusa todas as chamadas
+      WEBHOOK_API_KEY: ${WEBHOOK_API_KEY:-}
+      # Vazio, o e-mail não é enviado: aparece só no log da aplicação
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-nao-responda@oficinatrack.local}
       OPENAPI_ENABLED: ${OPENAPI_ENABLED:-true}
     ports:
       - "${APP_PORT:-8080}:8080"

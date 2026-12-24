@@ -2,9 +2,9 @@ package br.com.oficinatrack.ordemservico.domain;
 
 public enum StatusOrdemServico {
     RECEBIDA,
-    EM_DIAGNOSTICO,
+    DIAGNOSTICO,
     AGUARDANDO_APROVACAO,
-    EM_EXECUCAO,
+    EXECUCAO,
     FINALIZADA,
     ENTREGUE,
     ORCAMENTO_RECUSADO,

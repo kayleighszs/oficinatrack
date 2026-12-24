@@ -1,6 +1,7 @@
 package br.com.oficinatrack.ordemservico.api;
 
 import br.com.oficinatrack.ordemservico.api.dto.*;
+import br.com.oficinatrack.ordemservico.application.AbrirOrdemServicoUseCase;
 import br.com.oficinatrack.ordemservico.application.OrdemServicoService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -22,14 +23,26 @@ import br.com.oficinatrack.ordemservico.domain.StatusOrdemServico;
 @Validated
 public class OrdemServicoController {
     private final OrdemServicoService service;
+    private final AbrirOrdemServicoUseCase abrirOrdemServico;
 
-    public OrdemServicoController(OrdemServicoService service) { this.service = service; }
+    public OrdemServicoController(OrdemServicoService service, AbrirOrdemServicoUseCase abrirOrdemServico) {
+        this.service = service;
+        this.abrirOrdemServico = abrirOrdemServico;
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('GESTOR', 'ATENDENTE')")
     public ResponseEntity<OrdemServicoResponse> criar(@Valid @RequestBody CriarOrdemServicoRequest request) {
         OrdemServicoResponse response = service.criar(request);
+        return ResponseEntity.created(URI.create("/ordens-servico/" + response.id())).body(response);
+    }
+
+    @PostMapping("/abertura-completa")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('GESTOR', 'ATENDENTE')")
+    public ResponseEntity<OrdemServicoResponse> abrirCompleta(@Valid @RequestBody AberturaCompletaRequest request) {
+        OrdemServicoResponse response = abrirOrdemServico.executar(request);
         return ResponseEntity.created(URI.create("/ordens-servico/" + response.id())).body(response);
     }
 
@@ -89,7 +102,7 @@ public class OrdemServicoController {
             @RequestParam(required = false) Long veiculoId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime inicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim,
-            @ParameterObject @PageableDefault(sort = "criadoEm", direction = Sort.Direction.DESC) Pageable pageable) {
+            @ParameterObject @PageableDefault Pageable pageable) {
         return service.listar(status, clienteId, veiculoId, inicio, fim, pageable);
     }
 

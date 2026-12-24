@@ -7,19 +7,19 @@ Todos os exemplos usam `curl`. Se preferir, o mesmo fluxo funciona pelo Swagger 
 ## Como a OS funciona (resumo)
 
 1. A OS nasce com status **RECEBIDA**, ligada a um cliente e a um veículo, e recebe um número no formato `OS-XXXXXXXX-XXX`.
-2. O **diagnóstico** leva a OS para **EM_DIAGNOSTICO**. Só nesse status dá para adicionar **serviços** e **peças**.
+2. O **diagnóstico** leva a OS para **DIAGNOSTICO**. Só nesse status dá para adicionar **serviços** e **peças**.
 3. Cada item **copia** o nome e o valor do catálogo/estoque na hora da inclusão. Se o preço mudar depois, a OS não muda. Um mesmo serviço ou peça não pode entrar duas vezes na mesma OS.
 4. O **orçamento** é calculado pelo backend: `soma(serviços) + soma(peças)`. O total nunca vem do client. Se você mudar os itens depois de calcular, o orçamento antigo é substituído e deve ser recalculado.
 5. **Enviar** o orçamento leva a OS para **AGUARDANDO_APROVACAO** e trava a inclusão de itens.
-6. O cliente **aprova ou recusa** pelo acesso público, sem login. Aprovar baixa o estoque das peças e leva a OS para **EM_EXECUCAO**. Recusar leva para **ORCAMENTO_RECUSADO**.
+6. O cliente **aprova ou recusa** pelo acesso público, sem login. Aprovar baixa o estoque das peças e leva a OS para **EXECUCAO**. Recusar leva para **ORCAMENTO_RECUSADO**.
 7. A OS é **finalizada** (`FINALIZADA`) e depois **entregue** (`ENTREGUE`).
 8. Antes da aprovação, o atendente pode **cancelar** a OS (`CANCELADA`) informando um motivo. O caso mais comum é depois de uma recusa. O orçamento ainda calculado ou enviado passa a `CANCELADO`; um orçamento recusado continua `RECUSADO`. Depois da aprovação não há cancelamento, porque o estoque já foi baixado.
 
 ```
-RECEBIDA → EM_DIAGNOSTICO → AGUARDANDO_APROVACAO → EM_EXECUCAO → FINALIZADA → ENTREGUE
+RECEBIDA → DIAGNOSTICO → AGUARDANDO_APROVACAO → EXECUCAO → FINALIZADA → ENTREGUE
                                       └──────────→ ORCAMENTO_RECUSADO → CANCELADA
 
-Também pode ir para CANCELADA a partir de RECEBIDA, EM_DIAGNOSTICO ou AGUARDANDO_APROVACAO.
+Também pode ir para CANCELADA a partir de RECEBIDA, DIAGNOSTICO ou AGUARDANDO_APROVACAO.
 ```
 
 Cada mudança de status fica registrada no histórico da OS.
@@ -29,18 +29,60 @@ Cada mudança de status fica registrada no histórico da OS.
 | Ação | Rota | Perfis |
 |---|---|---|
 | Criar OS | `POST /ordens-servico` | GESTOR, ATENDENTE |
+| Abrir OS completa (já com itens e orçamento) | `POST /ordens-servico/abertura-completa` | GESTOR, ATENDENTE |
 | Iniciar diagnóstico | `POST /ordens-servico/{id}/diagnosticos` | GESTOR, MECANICO |
 | Adicionar serviço | `POST /ordens-servico/{id}/itens-servico` | GESTOR, MECANICO |
 | Adicionar peça | `POST /ordens-servico/{id}/itens-peca` | GESTOR, MECANICO |
 | Calcular orçamento | `POST /ordens-servico/{id}/orcamentos` | GESTOR, ATENDENTE |
 | Enviar orçamento | `POST /ordens-servico/{id}/orcamentos/{orcamentoId}/envios` | GESTOR, ATENDENTE |
 | Emitir acesso público | `POST /ordens-servico/{id}/acessos-publicos` | GESTOR, ATENDENTE |
+| Decidir orçamento (cliente) | `POST /publico/ordens-servico/{numeroOs}/orcamentos/{orcamentoId}/decisoes` | token do cliente |
+| Decidir orçamento (sistema externo) | `POST /webhooks/ordens-servico/{numeroOs}/orcamentos/{orcamentoId}/decisoes` | chave de webhook |
 | Finalizar | `POST /ordens-servico/{id}/finalizacoes` | GESTOR, MECANICO |
 | Entregar | `POST /ordens-servico/{id}/entregas` | GESTOR, ATENDENTE |
 | Cancelar | `POST /ordens-servico/{id}/cancelamentos` | GESTOR, ATENDENTE |
 | Consultar OS, listar, histórico | `GET /ordens-servico`, `/{id}`, `/{id}/historico-status` | todos |
 
 Quem não tem o perfil recebe **403**. Sem token também recebe **403**.
+
+## Como a listagem é ordenada
+
+`GET /ordens-servico` devolve a fila de trabalho da oficina, nesta ordem de status:
+
+1. `EXECUCAO`
+2. `AGUARDANDO_APROVACAO`
+3. `ORCAMENTO_RECUSADO`
+4. `DIAGNOSTICO`
+5. `RECEBIDA`
+
+Dentro de cada status, as mais antigas vêm primeiro. O parâmetro `sort` é ignorado.
+
+`FINALIZADA`, `ENTREGUE` e `CANCELADA` ficam fora da lista, mas continuam no banco. Para vê-las, informe o status: `GET /ordens-servico?status=FINALIZADA`.
+
+## Decisão do orçamento por webhook
+
+O cliente decide pela rota pública, com o token dele. Um sistema externo pode registrar a mesma decisão pelo webhook, com o mesmo corpo e a mesma resposta:
+
+```bash
+curl -X POST http://localhost:8080/webhooks/ordens-servico/OS-XXXXXXXX-XXX/orcamentos/1/decisoes \
+  -H "Content-Type: application/json" -H "X-Webhook-Key: $WEBHOOK_API_KEY" \
+  -d '{"decisao":"APROVADO"}'
+
+# Ou recusar (o motivo é obrigatório)
+#   -d '{"decisao":"RECUSADO","motivo":"Valor acima do esperado"}'
+```
+
+A autenticação é pela chave da variável `WEBHOOK_API_KEY`, no header `X-Webhook-Key`. O JWT de usuário não vale nessa rota. Fora do seu computador, use uma chave longa e aleatória, sempre com HTTPS.
+
+| Situação | Resposta |
+|---|---|
+| Aprovado: OS em `EXECUCAO` e estoque baixado | 200 |
+| Recusado: OS em `ORCAMENTO_RECUSADO` | 200 |
+| Mesma decisão repetida: nada muda, o estoque não é baixado de novo | 200 |
+| Decisão inválida ou recusa sem motivo | 400 |
+| Chave ausente ou errada | 401 |
+| OS ou orçamento inexistente | 404 |
+| Decisão diferente da já registrada, ou estoque insuficiente | 409 |
 
 ## Antes de testar
 
@@ -53,7 +95,7 @@ docker compose up --build
 
 ### 2. Faça login e guarde o token
 
-Todas as rotas, exceto as de `/publico`, exigem token. O gestor tem acesso a tudo, então é o mais simples para este roteiro:
+Todas as rotas, exceto as de `/publico` e `/webhooks`, exigem o token de login. O gestor tem acesso a tudo, então é o mais simples para este roteiro:
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/auth/login -H "Content-Type: application/json" \
@@ -132,7 +174,7 @@ curl http://localhost:8080/publico/ordens-servico/$NUMERO_OS/status \
 curl http://localhost:8080/publico/ordens-servico/$NUMERO_OS/orcamentos/1 \
   -H "Authorization: Bearer $TOKEN_PUBLICO"
 
-# 15. Aprovar (baixa o estoque e a OS vai para EM_EXECUCAO)
+# 15. Aprovar (baixa o estoque e a OS vai para EXECUCAO)
 curl -X POST http://localhost:8080/publico/ordens-servico/$NUMERO_OS/orcamentos/1/decisoes \
   -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN_PUBLICO" \
   -d '{"decisao":"APROVADO"}'
@@ -144,7 +186,7 @@ curl -X POST http://localhost:8080/publico/ordens-servico/$NUMERO_OS/orcamentos/
 ### Fechando a OS
 
 ```bash
-# 16. Finalizar (EM_EXECUCAO -> FINALIZADA)
+# 16. Finalizar (EXECUCAO -> FINALIZADA)
 curl -X POST http://localhost:8080/ordens-servico/1/finalizacoes -H "$H_AUTH"
 
 # 17. Confirmar a entrega (FINALIZADA -> ENTREGUE)
@@ -154,7 +196,7 @@ curl -X POST http://localhost:8080/ordens-servico/1/entregas -H "$H_AUTH"
 curl http://localhost:8080/ordens-servico/1/historico-status -H "$H_AUTH"
 ```
 
-Resultado esperado no histórico: `RECEBIDA → EM_DIAGNOSTICO → AGUARDANDO_APROVACAO → EM_EXECUCAO → FINALIZADA → ENTREGUE`.
+Resultado esperado no histórico: `RECEBIDA → DIAGNOSTICO → AGUARDANDO_APROVACAO → EXECUCAO → FINALIZADA → ENTREGUE`.
 Depois da aprovação, o estoque da peça cai de 10 para 7 (`GET /pecas/1`).
 
 ### Cancelando a OS (caminho da recusa)
@@ -167,7 +209,23 @@ curl -X POST http://localhost:8080/ordens-servico/1/cancelamentos -H "$H_JSON" -
   -d '{"motivo":"Cliente recusou o orcamento"}'
 ```
 
-Resultado esperado no histórico: `RECEBIDA → EM_DIAGNOSTICO → AGUARDANDO_APROVACAO → ORCAMENTO_RECUSADO → CANCELADA`.
+Resultado esperado no histórico: `RECEBIDA → DIAGNOSTICO → AGUARDANDO_APROVACAO → ORCAMENTO_RECUSADO → CANCELADA`.
+
+### Atalho: abrir a OS numa chamada só
+
+`POST /ordens-servico/abertura-completa` substitui os passos 6 a 10. Cliente, veículo, serviço e peça precisam já estar cadastrados:
+
+```bash
+curl -i -X POST http://localhost:8080/ordens-servico/abertura-completa -H "$H_JSON" -H "$H_AUTH" \
+  -d '{"clienteId":1,"veiculoId":1,
+       "servicos":[{"referenciaId":1,"quantidade":1}],
+       "pecas":[{"referenciaId":1,"quantidade":3}]}'
+```
+
+- É preciso informar ao menos um serviço ou uma peça.
+- A OS volta em **DIAGNOSTICO**, com o orçamento `CALCULADO`. O histórico registra `RECEBIDA → DIAGNOSTICO`.
+- Se algo falhar, a OS não é gravada.
+- Cliente, veículo, serviço ou peça inexistente ou inativo, ou veículo de outro cliente: **400**. Peça sem saldo ou item repetido: **409**.
 
 ## Erros que você pode conferir
 
@@ -178,13 +236,13 @@ Resultado esperado no histórico: `RECEBIDA → EM_DIAGNOSTICO → AGUARDANDO_AP
 | OS inexistente | **404** |
 | Sem token, token expirado ou perfil sem permissão | **403** |
 | Token público inválido ou expirado | **401** |
-| Adicionar item fora do status `EM_DIAGNOSTICO` (por exemplo, depois de enviar o orçamento) | **409** |
+| Adicionar item fora do status `DIAGNOSTICO` (por exemplo, depois de enviar o orçamento) | **409** |
 | Adicionar o mesmo serviço ou peça duas vezes | **409** |
 | Adicionar peça com quantidade maior que o saldo em estoque | **409** |
 | Calcular o orçamento sem nenhum item | **409** |
 | Enviar um orçamento que não é o mais recente | **409** |
 | Aprovar com estoque insuficiente, ou com peça inativa | **409** |
-| Cancelar uma OS em `EM_EXECUCAO`, `FINALIZADA` ou `ENTREGUE` | **409** |
+| Cancelar uma OS em `EXECUCAO`, `FINALIZADA` ou `ENTREGUE` | **409** |
 | Cancelar sem motivo | **400** |
 
 ```bash

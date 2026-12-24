@@ -22,6 +22,7 @@ class OrdemServicoServiceTest {
     @Mock ClienteVeiculoPort clienteVeiculoPort;
     @Mock CatalogoServicoPort catalogoServicoPort;
     @Mock EstoquePort estoquePort;
+    @Mock EmailService emailService;
     @InjectMocks OrdemServicoService service;
 
     @Test
@@ -34,6 +35,7 @@ class OrdemServicoServiceTest {
 
         OrdemServico os = OrdemServico.abrir(1L, 2L);
         when(ordemRepository.findById(10L)).thenReturn(Optional.of(os));
+        when(clienteVeiculoPort.buscarEmail(1L)).thenReturn("cliente@teste.com");
         service.iniciarDiagnostico(10L);
 
         when(catalogoServicoPort.buscarServicoAtivo(3L))
@@ -54,15 +56,19 @@ class OrdemServicoServiceTest {
 
         assertEquals(StatusOrdemServico.ENTREGUE, service.detalhar(10L).status());
         verify(ordemRepository, times(7)).flush();
+        verify(emailService).enviar(eq(StatusOrdemServico.AGUARDANDO_APROVACAO), contains("140.00"), eq("cliente@teste.com"));
+        verify(emailService).enviar(eq(StatusOrdemServico.FINALIZADA), contains(os.getNumeroOs()), eq("cliente@teste.com"));
+        verifyNoMoreInteractions(emailService);
     }
 
     @Test
-    void deveListarComFiltros() {
+    void deveListarComFiltrosIgnorandoOSort() {
         OrdemServico os = OrdemServico.abrir(1L, 2L);
-        Pageable pageable = PageRequest.of(0, 10);
+        Pageable pageable = PageRequest.of(1, 10);
+        Pageable comSort = PageRequest.of(1, 10, Sort.by("numeroOs"));
         when(ordemRepository.buscar(any(), any(), any(), any(), any(), eq(pageable)))
-                .thenReturn(new PageImpl<>(List.of(os), pageable, 1));
-        assertEquals(1, service.listar(StatusOrdemServico.RECEBIDA, 1L, 2L, null, null, pageable).getTotalElements());
+                .thenReturn(new PageImpl<>(List.of(os), pageable, 11));
+        assertEquals(11, service.listar(StatusOrdemServico.RECEBIDA, 1L, 2L, null, null, comSort).getTotalElements());
     }
 
     @Test

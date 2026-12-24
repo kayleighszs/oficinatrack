@@ -1,3 +1,8 @@
+# Os testes nunca enviam e-mail, mesmo com MAIL_HOST no .env
+spring:
+  mail:
+    host: ""
+
 api:
   security:
     token:

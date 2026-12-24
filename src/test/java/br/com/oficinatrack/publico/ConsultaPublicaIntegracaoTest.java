@@ -67,7 +67,7 @@ class ConsultaPublicaIntegracaoTest {
         consultaService.decidir("Bearer " + acesso.token(), os.getNumeroOs(), orcamento.getId(), decisao);
         consultaService.decidir("Bearer " + acesso.token(), os.getNumeroOs(), orcamento.getId(), decisao);
 
-        assertEquals(StatusOrdemServico.EM_EXECUCAO, os.getStatus());
+        assertEquals(StatusOrdemServico.EXECUCAO, os.getStatus());
         assertEquals(7, pecaRepository.findById(peca.getId()).orElseThrow().getQuantidadeEstoque());
         assertEquals(1, movimentacaoRepository.count());
 

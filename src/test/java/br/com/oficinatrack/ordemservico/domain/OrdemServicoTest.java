@@ -114,7 +114,7 @@ class OrdemServicoTest {
         os.aprovarOrcamento(orcamento);
 
         assertThrows(ConflitoException.class, () -> os.cancelar("Tarde demais"));
-        assertEquals(StatusOrdemServico.EM_EXECUCAO, os.getStatus());
+        assertEquals(StatusOrdemServico.EXECUCAO, os.getStatus());
     }
 
     @Test

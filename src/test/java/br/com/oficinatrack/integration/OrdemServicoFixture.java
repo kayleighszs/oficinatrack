@@ -80,19 +80,19 @@ public abstract class OrdemServicoFixture extends IntegrationTestBase {
                 .andReturn().getResponse().getContentAsString();
     }
 
-    private long lerNumero(MockHttpServletRequestBuilder req, String token, String path) throws Exception {
+    protected long lerNumero(MockHttpServletRequestBuilder req, String token, String path) throws Exception {
         String json = mockMvc.perform(req.header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(json, path)).longValue();
     }
 
-    private long idDe(String json) {
+    protected long idDe(String json) {
         return ((Number) JsonPath.read(json, "$.id")).longValue();
     }
 
     /** CPF válido (dígitos verificadores corretos) a partir de uma semente. */
-    private static String cpfValido(int seed) {
+    protected static String cpfValido(int seed) {
         String base = String.format("%09d", 100000000 + seed);
         int d1 = digito(base, 10);
         int d2 = digito(base + d1, 11);
