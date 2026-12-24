@@ -10,7 +10,6 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.repository.Repository;
@@ -24,9 +23,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 /**
  * Regras da arquitetura hexagonal descritas em docs/adr/0001-arquitetura-hexagonal.md.
  *
- * <p>As regras marcadas com {@link FreezingArchRule} aceitam somente as violações já registradas em
- * {@code src/test/resources/archunit_store}. Qualquer violação nova quebra o build; as antigas saem
- * do registro à medida que cada módulo é refatorado.
+ * <p>Todas as regras valem por inteiro: qualquer violação quebra o build. Durante o Épico 11 elas ficaram
+ * congeladas com as violações herdadas, que saíram módulo a módulo até o registro ficar vazio.
  */
 class ArquiteturaTest {
 
@@ -52,7 +50,7 @@ class ArquiteturaTest {
                         "org.springframework..", "jakarta.persistence..", "org.hibernate..")
                 .because("o domínio deve ser Java puro");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     @Test
@@ -62,7 +60,7 @@ class ArquiteturaTest {
                 .should().dependOnClassesThat().resideInAnyPackage(comAplicacao(PACOTES_DE_ADAPTADOR))
                 .because("as dependências apontam para dentro, em direção ao domínio");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     @Test
@@ -72,7 +70,7 @@ class ArquiteturaTest {
                 .should().dependOnClassesThat().resideInAnyPackage(comDetalhesDeInfraestrutura(PACOTES_DE_ADAPTADOR))
                 .because("casos de uso conhecem apenas portas e domínio");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     @Test
@@ -81,7 +79,23 @@ class ArquiteturaTest {
         noClasses().that().resideInAPackage(RAIZ + "..adapter.in..")
                 .should().dependOnClassesThat().resideInAPackage(RAIZ + "..adapter.out..")
                 .because("a entrada chega ao domínio somente pelas portas de entrada")
-                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    @DisplayName("adaptadores de entrada chamam portas de entrada, nunca a implementação do caso de uso")
+    void adaptadorDeEntradaUsaSomentePortasDeEntrada() {
+        noClasses().that().resideInAPackage(RAIZ + "..adapter.in..")
+                .should().dependOnClassesThat().resideInAPackage(RAIZ + "..application.service..")
+                .because("controllers e filtros conhecem só a interface do caso de uso")
+                .check(CLASSES);
+    }
+
+    @Test
+    @DisplayName("não há mais pacotes api, infra ou infrastructure")
+    void semPacotesDaEstruturaAntiga() {
+        noClasses().should().resideInAnyPackage(RAIZ + ".*.api..", RAIZ + ".*.infra..", RAIZ + ".*.infrastructure..")
+                .because("cada módulo se organiza em domain, application e adapter")
                 .check(CLASSES);
     }
 
@@ -92,7 +106,7 @@ class ArquiteturaTest {
                 .should().dependOnClassesThat().areAnnotatedWith(Service.class)
                 .because("o controller depende da interface do caso de uso");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     @Test
@@ -102,7 +116,7 @@ class ArquiteturaTest {
                 .should().dependOnClassesThat().areAssignableTo(Repository.class)
                 .because("a persistência fica atrás das portas de saída");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     @Test
@@ -112,7 +126,7 @@ class ArquiteturaTest {
                 .should(acessarOutrosModulosSomentePorPortaDeEntrada())
                 .because("cada bounded context esconde seu domínio e sua persistência");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     @Test
@@ -126,7 +140,7 @@ class ArquiteturaTest {
                 .orShould().haveSimpleNameEndingWith("Manager")
                 .because("o nome da classe deve refletir o conceito de negócio que ela representa");
 
-        FreezingArchRule.freeze(regra).check(CLASSES);
+        regra.check(CLASSES);
     }
 
     private static ArchCondition<JavaClass> acessarOutrosModulosSomentePorPortaDeEntrada() {

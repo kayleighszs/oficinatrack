@@ -190,13 +190,7 @@
                     <excludes>
                         <exclude>**/OficinatrackApplication.class</exclude>
                         <exclude>**/shared/config/**</exclude>
-                        <exclude>**/*MapperInterfaceImpl.class</exclude>
-                        <exclude>**/api/**</exclude>
-                        <exclude>**/infra/**</exclude>
-                        <exclude>**/infrastructure/**</exclude>
                         <exclude>**/adapter/**</exclude>
-                        <exclude>**/dto/**</exclude>
-                        <exclude>**/shared/exception/**</exclude>
                     </excludes>
                 </configuration>
                 <executions>
