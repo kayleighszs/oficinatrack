@@ -11,6 +11,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,8 +22,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -81,6 +85,22 @@ class OrdemServicoCaracterizacaoIntegrationTest extends OrdemServicoFixture {
 
     private static long numero(String json, String caminho) {
         return ((Number) JsonPath.read(json, caminho)).longValue();
+    }
+
+    /**
+     * A resposta logo após gravar traz a data em memória; a seguinte, relida do banco. O PostgreSQL guarda
+     * microssegundos, e no Linux o relógio da JVM tem nanossegundos: o mesmo instante aparece arredondado.
+     */
+    private static void assertMesmoInstanteGravado(String relido, String gravado) {
+        assertThat(LocalDateTime.parse(relido)).isCloseTo(LocalDateTime.parse(gravado), within(1, ChronoUnit.MICROS));
+    }
+
+    private static final Pattern DATA_HORA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?");
+
+    /** Arredonda todas as datas do JSON para microssegundos, como o PostgreSQL faz ao gravar. */
+    private static String naPrecisaoDoBanco(String json) {
+        return DATA_HORA.matcher(json).replaceAll(data -> LocalDateTime.parse(data.group())
+                .plusNanos(500).truncatedTo(ChronoUnit.MICROS).toString());
     }
 
     private record Cadastro(long clienteId, long veiculoId, long servicoA, long servicoB, long pecaId) {}
@@ -240,7 +260,7 @@ class OrdemServicoCaracterizacaoIntegrationTest extends OrdemServicoFixture {
         String atualizadoEm = (String) ler(os, "$.atualizadoEm");
         long versaoAposAprovar = versaoRegistro(osId);
         os = ok(decisaoPublica(c, atual), null, decisao("APROVADO", null));
-        assertThat((String) ler(os, "$.atualizadoEm")).isEqualTo(atualizadoEm);
+        assertMesmoInstanteGravado((String) ler(os, "$.atualizadoEm"), atualizadoEm);
         assertThat(versaoRegistro(osId)).isEqualTo(versaoAposAprovar);
         assertThat(estoque(dados.pecaId())).isEqualTo(7);
         falha(decisaoPublica(c, atual), null, decisao("RECUSADO", "caro"), 409,
@@ -260,7 +280,7 @@ class OrdemServicoCaracterizacaoIntegrationTest extends OrdemServicoFixture {
                 "AGUARDANDO_APROVACAO", "EXECUCAO", "FINALIZADA", "ENTREGUE");
         assertThat(JsonPath.<List<String>>read(historico, "$[*].anterior")).containsExactly(null, "RECEBIDA",
                 "DIAGNOSTICO", "AGUARDANDO_APROVACAO", "EXECUCAO", "FINALIZADA");
-        assertThat(ok(get(base), atendente, null)).isEqualTo(os);
+        assertThat(naPrecisaoDoBanco(ok(get(base), atendente, null))).isEqualTo(naPrecisaoDoBanco(os));
 
         String pagina = ok(get("/ordens-servico").param("clienteId", String.valueOf(dados.clienteId()))
                 .param("status", "ENTREGUE"), gestor, null);
@@ -295,7 +315,7 @@ class OrdemServicoCaracterizacaoIntegrationTest extends OrdemServicoFixture {
         String canceladoEm = (String) ler(os, "$.canceladoEm");
         assertThat(canceladoEm).isNotNull();
         os = ok(post(base + "/cancelamentos"), gestor, "{\"motivo\":\"de novo\"}");
-        assertThat((String) ler(os, "$.canceladoEm")).isEqualTo(canceladoEm);
+        assertMesmoInstanteGravado((String) ler(os, "$.canceladoEm"), canceladoEm);
         assertThat((String) ler(os, "$.motivoCancelamento")).isEqualTo("cliente desistiu");
         falha(post(base + "/diagnosticos"), gestor, null, 409, "Operação incompatível com o status CANCELADA.");
     }
