@@ -31,6 +31,7 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
+        <archunit.version>1.4.1</archunit.version>
         <jacoco.version>0.8.14</jacoco.version>
 
         <!-- SonarQube / SonarCloud -->
@@ -150,6 +151,12 @@
             <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -187,6 +194,7 @@
                         <exclude>**/api/**</exclude>
                         <exclude>**/infra/**</exclude>
                         <exclude>**/infrastructure/**</exclude>
+                        <exclude>**/adapter/**</exclude>
                         <exclude>**/dto/**</exclude>
                         <exclude>**/shared/exception/**</exclude>
                         <exclude>**/estoque/exceptions/**</exclude>
