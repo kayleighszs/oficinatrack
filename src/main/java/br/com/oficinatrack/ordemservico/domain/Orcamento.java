@@ -1,52 +1,41 @@
 package br.com.oficinatrack.ordemservico.domain;
 
 import br.com.oficinatrack.shared.exception.ConflitoException;
-import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "orcamentos", uniqueConstraints =
-        @UniqueConstraint(name = "uk_orcamento_versao", columnNames = {"ordem_servico_id", "versao"}))
 public class Orcamento {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ordem_servico_id", nullable = false)
-    private OrdemServico ordemServico;
-
-    @Column(nullable = false)
-    private Integer versao;
-
-    @Column(nullable = false, precision = 12, scale = 2)
-    private BigDecimal total;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    private final Long id;
+    private final Integer versao;
+    private final BigDecimal total;
     private StatusOrcamento status;
-
-    @Column(name = "criado_em", nullable = false)
-    private LocalDateTime criadoEm;
-
-    @Column(name = "enviado_em")
+    private final LocalDateTime criadoEm;
     private LocalDateTime enviadoEm;
-
-    @Column(name = "decidido_em")
     private LocalDateTime decididoEm;
-
-    @Column(name = "motivo_recusa", length = 500)
     private String motivoRecusa;
 
-    protected Orcamento() {}
-
-    Orcamento(OrdemServico ordemServico, Integer versao, BigDecimal total) {
-        this.ordemServico = ordemServico;
+    private Orcamento(Long id, Integer versao, BigDecimal total, StatusOrcamento status, LocalDateTime criadoEm,
+                      LocalDateTime enviadoEm, LocalDateTime decididoEm, String motivoRecusa) {
+        this.id = id;
         this.versao = versao;
         this.total = total;
-        this.status = StatusOrcamento.CALCULADO;
-        this.criadoEm = LocalDateTime.now();
+        this.status = status;
+        this.criadoEm = criadoEm;
+        this.enviadoEm = enviadoEm;
+        this.decididoEm = decididoEm;
+        this.motivoRecusa = motivoRecusa;
+    }
+
+    static Orcamento calcular(Integer versao, BigDecimal total) {
+        return new Orcamento(null, versao, total, StatusOrcamento.CALCULADO, LocalDateTime.now(), null, null, null);
+    }
+
+    /** Recria um orçamento já gravado, sem validar de novo. */
+    public static Orcamento reconstituir(Long id, Integer versao, BigDecimal total, StatusOrcamento status,
+                                         LocalDateTime criadoEm, LocalDateTime enviadoEm, LocalDateTime decididoEm,
+                                         String motivoRecusa) {
+        return new Orcamento(id, versao, total, status, criadoEm, enviadoEm, decididoEm, motivoRecusa);
     }
 
     void substituir() {
@@ -64,17 +53,31 @@ public class Orcamento {
     }
 
     public void aprovar() {
-        if (status != StatusOrcamento.ENVIADO) throw new ConflitoException("Orçamento não está disponível para decisão.");
+        exigirDecisaoPendente();
         status = StatusOrcamento.APROVADO;
         decididoEm = LocalDateTime.now();
     }
 
     public void recusar(String motivo) {
-        if (status != StatusOrcamento.ENVIADO) throw new ConflitoException("Orçamento não está disponível para decisão.");
+        exigirDecisaoPendente();
         if (motivo == null || motivo.isBlank()) throw new IllegalArgumentException("Motivo da recusa é obrigatório.");
         status = StatusOrcamento.RECUSADO;
         motivoRecusa = motivo.trim();
         decididoEm = LocalDateTime.now();
+    }
+
+    /** Orçamento que o cliente já recebeu: enviado ou decidido. Calculados e substituídos ficam só na oficina. */
+    public boolean apresentadoAoCliente() {
+        return status != StatusOrcamento.CALCULADO && status != StatusOrcamento.SUBSTITUIDO;
+    }
+
+    boolean aguardandoOuDecidido() {
+        return status == StatusOrcamento.ENVIADO || status == StatusOrcamento.APROVADO
+                || status == StatusOrcamento.RECUSADO;
+    }
+
+    private void exigirDecisaoPendente() {
+        if (status != StatusOrcamento.ENVIADO) throw new ConflitoException("Orçamento não está disponível para decisão.");
     }
 
     public Long getId() { return id; }

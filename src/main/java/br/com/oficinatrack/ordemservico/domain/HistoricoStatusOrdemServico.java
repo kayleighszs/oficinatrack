@@ -1,38 +1,29 @@
 package br.com.oficinatrack.ordemservico.domain;
 
-import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "historico_status_ordem_servico")
 public class HistoricoStatusOrdemServico {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private final Long id;
+    private final StatusOrdemServico statusAnterior;
+    private final StatusOrdemServico statusNovo;
+    private final LocalDateTime alteradoEm;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "ordem_servico_id", nullable = false)
-    private OrdemServico ordemServico;
+    private HistoricoStatusOrdemServico(Long id, StatusOrdemServico statusAnterior, StatusOrdemServico statusNovo,
+                                        LocalDateTime alteradoEm) {
+        this.id = id;
+        this.statusAnterior = statusAnterior;
+        this.statusNovo = statusNovo;
+        this.alteradoEm = alteradoEm;
+    }
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status_anterior", length = 30)
-    private StatusOrdemServico statusAnterior;
+    static HistoricoStatusOrdemServico registrar(StatusOrdemServico anterior, StatusOrdemServico novo) {
+        return new HistoricoStatusOrdemServico(null, anterior, novo, LocalDateTime.now());
+    }
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status_novo", nullable = false, length = 30)
-    private StatusOrdemServico statusNovo;
-
-    @Column(name = "alterado_em", nullable = false)
-    private LocalDateTime alteradoEm;
-
-    protected HistoricoStatusOrdemServico() {}
-
-    HistoricoStatusOrdemServico(OrdemServico ordemServico, StatusOrdemServico anterior,
-                                StatusOrdemServico novo) {
-        this.ordemServico = ordemServico;
-        this.statusAnterior = anterior;
-        this.statusNovo = novo;
-        this.alteradoEm = LocalDateTime.now();
+    /** Recria uma entrada já gravada. */
+    public static HistoricoStatusOrdemServico reconstituir(Long id, StatusOrdemServico statusAnterior,
+                                                           StatusOrdemServico statusNovo, LocalDateTime alteradoEm) {
+        return new HistoricoStatusOrdemServico(id, statusAnterior, statusNovo, alteradoEm);
     }
 
     public Long getId() { return id; }
