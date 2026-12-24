@@ -3,7 +3,7 @@ package br.com.oficinatrack.cliente.adapter.in.web;
 import br.com.oficinatrack.cliente.adapter.in.web.dto.AtualizarClienteRequest;
 import br.com.oficinatrack.cliente.adapter.in.web.dto.CadastrarClienteRequest;
 import br.com.oficinatrack.cliente.adapter.in.web.dto.ClienteResponse;
-import br.com.oficinatrack.shared.exception.ErroResponse;
+import br.com.oficinatrack.shared.adapter.in.web.ErroResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;

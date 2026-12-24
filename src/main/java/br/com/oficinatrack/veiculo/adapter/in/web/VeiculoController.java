@@ -1,6 +1,6 @@
 package br.com.oficinatrack.veiculo.adapter.in.web;
 
-import br.com.oficinatrack.shared.exception.ErroResponse;
+import br.com.oficinatrack.shared.adapter.in.web.ErroResponse;
 import br.com.oficinatrack.veiculo.adapter.in.web.dto.VeiculoRequest;
 import br.com.oficinatrack.veiculo.adapter.in.web.dto.VeiculoResponse;
 import br.com.oficinatrack.veiculo.adapter.in.web.dto.VeiculoUpdateRequest;

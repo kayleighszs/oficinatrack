@@ -4,7 +4,7 @@ import br.com.oficinatrack.ordemservico.application.port.in.AbrirOrdemServicoUse
 import br.com.oficinatrack.ordemservico.application.port.in.ConsultarOrdensServicoUseCase;
 import br.com.oficinatrack.ordemservico.application.port.in.GerenciarOrdensServicoUseCase;
 import br.com.oficinatrack.shared.exception.ConflitoException;
-import br.com.oficinatrack.shared.exception.GlobalExceptionHandler;
+import br.com.oficinatrack.shared.adapter.in.web.GlobalExceptionHandler;
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

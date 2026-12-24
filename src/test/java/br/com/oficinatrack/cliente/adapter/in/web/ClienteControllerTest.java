@@ -4,7 +4,7 @@ import br.com.oficinatrack.cliente.application.port.in.ClienteResult;
 import br.com.oficinatrack.cliente.application.port.in.ConsultarClientesUseCase;
 import br.com.oficinatrack.cliente.application.port.in.GerenciarClientesUseCase;
 import br.com.oficinatrack.cliente.domain.TipoPessoa;
-import br.com.oficinatrack.shared.exception.GlobalExceptionHandler;
+import br.com.oficinatrack.shared.adapter.in.web.GlobalExceptionHandler;
 import br.com.oficinatrack.shared.exception.RecursoNaoEncontradoException;
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
 import org.junit.jupiter.api.BeforeEach;

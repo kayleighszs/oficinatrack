@@ -1,4 +1,0 @@
-Constructor <br.com.oficinatrack.auth.api.AuthController.<init>(org.springframework.security.authentication.AuthenticationManager, br.com.oficinatrack.auth.application.JwtService)> has parameter of type <br.com.oficinatrack.auth.application.JwtService> in (AuthController.java:0)
-Field <br.com.oficinatrack.auth.api.AuthController.jwtService> has type <br.com.oficinatrack.auth.application.JwtService> in (AuthController.java:0)
-Method <br.com.oficinatrack.auth.api.AuthController.login(br.com.oficinatrack.auth.api.dto.LoginRequest)> calls method <br.com.oficinatrack.auth.application.JwtService.gerarToken(org.springframework.security.core.userdetails.UserDetails)> in (AuthController.java:45)
-Method <br.com.oficinatrack.auth.api.AuthController.login(br.com.oficinatrack.auth.api.dto.LoginRequest)> calls method <br.com.oficinatrack.auth.application.JwtService.getExpirationTime()> in (AuthController.java:46)

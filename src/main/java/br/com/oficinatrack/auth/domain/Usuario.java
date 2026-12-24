@@ -1,74 +1,33 @@
 package br.com.oficinatrack.auth.domain;
 
-import jakarta.persistence.*;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
+/** Usuário interno da oficina. A senha guardada é sempre o hash, nunca a senha digitada. */
+public class Usuario {
+    private final Long id;
+    private final String username;
+    private final String senha;
+    private final Role role;
 
-import java.util.Collection;
-import java.util.List;
-
-@Entity
-@Table(name = "usuarios")
-public class Usuario implements UserDetails {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(unique = true, nullable = false)
-    private String username;
-
-    @Column(nullable = false)
-    private String senha;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Role role;
-
-    public Usuario() {
-    }
-
-    public Usuario(String username, String senha, Role role) {
+    private Usuario(Long id, String username, String senha, Role role) {
+        this.id = id;
         this.username = username;
         this.senha = senha;
         this.role = role;
     }
 
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    public static Usuario cadastrar(String username, String senhaCodificada, Role role) {
+        return new Usuario(null, username, senhaCodificada, role);
     }
 
-    public Long getId() {return id;}
-
-    public String getSenha() {
-        return senha;
+    /** Recria um usuário já gravado. */
+    public static Usuario reconstituir(Long id, String username, String senha, Role role) {
+        return new Usuario(id, username, senha, role);
     }
 
-    public void setSenha(String senha) {
-        this.senha = senha;
-    }
+    /** Nome da autoridade usada nas regras de acesso, como ROLE_GESTOR. */
+    public String autoridade() { return "ROLE_" + role.name(); }
 
-    public String getUsername() {
-        return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
-    }
-
-    public Role getRole() {
-        return role;
-    }
-
-    public void setRole(Role role) {
-        this.role = role;
-    }
-
-    @Override
-    public String getPassword() {
-        return this.senha;
-    }
-
+    public Long getId() { return id; }
+    public String getUsername() { return username; }
+    public String getSenha() { return senha; }
+    public Role getRole() { return role; }
 }
