@@ -1,37 +1,37 @@
 package br.com.oficinatrack.ordemservico.infra.acl;
 
-import br.com.oficinatrack.cliente.domain.Cliente;
-import br.com.oficinatrack.cliente.infra.ClienteRepository;
+import br.com.oficinatrack.cliente.application.port.in.ClienteResult;
+import br.com.oficinatrack.cliente.application.port.in.ConsultarClientesUseCase;
 import br.com.oficinatrack.ordemservico.application.port.ClienteVeiculoPort;
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
-import br.com.oficinatrack.veiculo.domain.Veiculo;
-import br.com.oficinatrack.veiculo.infra.VeiculoRepository;
+import br.com.oficinatrack.veiculo.application.port.in.ConsultarVeiculosUseCase;
+import br.com.oficinatrack.veiculo.application.port.in.VeiculoResult;
 import org.springframework.stereotype.Component;
 
 @Component
 class ClienteVeiculoAdapter implements ClienteVeiculoPort {
-    private final ClienteRepository clienteRepository;
-    private final VeiculoRepository veiculoRepository;
+    private final ConsultarClientesUseCase consultarClientes;
+    private final ConsultarVeiculosUseCase consultarVeiculos;
 
-    ClienteVeiculoAdapter(ClienteRepository clienteRepository, VeiculoRepository veiculoRepository) {
-        this.clienteRepository = clienteRepository;
-        this.veiculoRepository = veiculoRepository;
+    ClienteVeiculoAdapter(ConsultarClientesUseCase consultarClientes, ConsultarVeiculosUseCase consultarVeiculos) {
+        this.consultarClientes = consultarClientes;
+        this.consultarVeiculos = consultarVeiculos;
     }
 
     @Override
     public void validarVinculo(Long clienteId, Long veiculoId) {
-        Cliente cliente = clienteRepository.findById(clienteId)
-                .filter(c -> Boolean.TRUE.equals(c.getAtivo()))
+        ClienteResult cliente = consultarClientes.localizarPorId(clienteId)
+                .filter(ClienteResult::ativo)
                 .orElseThrow(() -> new RegraDeNegocioException("Cliente inexistente ou inativo."));
-        Veiculo veiculo = veiculoRepository.findById(veiculoId)
-                .filter(Veiculo::isAtivo)
+        VeiculoResult veiculo = consultarVeiculos.localizarPorId(veiculoId)
+                .filter(VeiculoResult::ativo)
                 .orElseThrow(() -> new RegraDeNegocioException("Veículo inexistente ou inativo."));
-        if (!veiculo.getCliente().getId().equals(cliente.getId()))
+        if (!veiculo.clienteId().equals(cliente.id()))
             throw new RegraDeNegocioException("Veículo não pertence ao cliente informado.");
     }
 
     @Override
     public String buscarEmail(Long clienteId) {
-        return clienteRepository.findById(clienteId).map(Cliente::getEmail).orElse(null);
+        return consultarClientes.localizarPorId(clienteId).map(ClienteResult::email).orElse(null);
     }
 }

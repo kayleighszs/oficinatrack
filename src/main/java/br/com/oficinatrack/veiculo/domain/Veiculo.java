@@ -1,37 +1,95 @@
 package br.com.oficinatrack.veiculo.domain;
 
-import br.com.oficinatrack.cliente.domain.Cliente;
-import jakarta.persistence.*;
+import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
 
-@Entity
-@Table(name = "veiculos")
+/**
+ * Veículo de um cliente. Nunca é excluído: apenas inativado.
+ */
 public class Veiculo {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+
+    private final Long id;
+    private final Long clienteId;
+    private Placa placa;
     private String marca;
     private String modelo;
     private Integer ano;
-    @Embedded
-    private Placa placa;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "cliente_id", nullable = false)
-    private Cliente cliente;
-    @Column(nullable = false)
-    private boolean ativo = true;
+    private boolean ativo;
 
-    public Long getId() {return id;}
-    public void setId(Long id) {this.id = id;}
-    public String getMarca() {return marca;}
-    public void setMarca(String marca) {this.marca = marca;}
-    public String getModelo() {return modelo;}
-    public void setModelo(String modelo) {this.modelo = modelo;}
-    public Integer getAno() {return ano;}
-    public void setAno(Integer ano) {this.ano = ano;}
-    public Placa getPlaca() {return placa;}
-    public void setPlaca(Placa placa) {this.placa = placa;}
-    public Cliente getCliente() {return cliente;}
-    public void setCliente(Cliente cliente) {this.cliente = cliente;}
-    public boolean isAtivo() {return ativo;}
-    public void setAtivo(boolean ativo) {this.ativo = ativo;}
+    private Veiculo(Long id, Long clienteId, Placa placa, String marca, String modelo, Integer ano, boolean ativo) {
+        this.id = id;
+        this.clienteId = clienteId;
+        this.placa = placa;
+        this.marca = marca;
+        this.modelo = modelo;
+        this.ano = ano;
+        this.ativo = ativo;
+    }
+
+    public static Veiculo cadastrar(Long clienteId, Placa placa, String marca, String modelo, Integer ano) {
+        exigirModelo(modelo);
+        return new Veiculo(null, clienteId, placa, marca, modelo, ano, true);
+    }
+
+    /**
+     * Recria um veículo já persistido, sem revalidar os dados gravados.
+     */
+    public static Veiculo reconstituir(Long id, Long clienteId, Placa placa, String marca, String modelo, Integer ano,
+                                       boolean ativo) {
+        return new Veiculo(id, clienteId, placa, marca, modelo, ano, ativo);
+    }
+
+    public void trocarPlaca(Placa novaPlaca) {
+        this.placa = novaPlaca;
+    }
+
+    public void alterarMarca(String marca) {
+        this.marca = marca;
+    }
+
+    public void alterarModelo(String modelo) {
+        exigirModelo(modelo);
+        this.modelo = modelo;
+    }
+
+    public void alterarAno(Integer ano) {
+        this.ano = ano;
+    }
+
+    public void definirAtivo(boolean ativo) {
+        this.ativo = ativo;
+    }
+
+    private static void exigirModelo(String modelo) {
+        if (modelo == null || modelo.isBlank()) {
+            throw new RegraDeNegocioException("modelo não pode ser vazio");
+        }
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getClienteId() {
+        return clienteId;
+    }
+
+    public Placa getPlaca() {
+        return placa;
+    }
+
+    public String getMarca() {
+        return marca;
+    }
+
+    public String getModelo() {
+        return modelo;
+    }
+
+    public Integer getAno() {
+        return ano;
+    }
+
+    public boolean isAtivo() {
+        return ativo;
+    }
 }
