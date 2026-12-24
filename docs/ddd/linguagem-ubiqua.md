@@ -83,7 +83,7 @@ Este glossário segue o **Event Storming** (`Event Storming.pdf`) e o desenho de
 |---|---|
 | **Cliente e Veículos → Ordens de Serviço** | *Upstream → Downstream.* A OS recebe cliente e veículo por uma ACL. |
 | **Peças e Estoque → Ordens de Serviço** | *Upstream → Downstream.* A OS consulta disponibilidade e dispara a baixa por uma ACL. |
-| **ACL (camada anticorrupção)** | Traduz os modelos de Cliente/Veículos, do catálogo e de Peças/Estoque para o modelo da OS, que fica protegido de mudanças nesses contextos. No código, a OS depende só de portas escritas na sua linguagem (`ClienteVeiculoPort`, `CatalogoServicoPort`, `EstoquePort`), e os adaptadores em `ordemservico/infra/acl` fazem a tradução. |
+| **ACL (camada anticorrupção)** | Traduz os modelos de Cliente/Veículos, do catálogo e de Peças/Estoque para o modelo da OS, que fica protegido de mudanças nesses contextos. No código, a OS depende só de portas escritas na sua linguagem (`ClienteVeiculoPort`, `CatalogoServicoPort`, `EstoquePort`), e os adaptadores em `ordemservico/adapter/out/cliente`, `adapter/out/catalogo` e `adapter/out/estoque` fazem a tradução, chamando só a `application/port/in` de cada módulo. |
 | **Autenticação e Segurança → demais contextos** | O token JWT protege as rotas administrativas de todos os contextos. |
 
 ## Conceitos transversais

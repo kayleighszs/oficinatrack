@@ -1,6 +1,6 @@
 # Guia técnico dos épicos da oficina mecânica
 
-**Situação atual:** o repositório contém diagramas e uma aplicação para abrir desenhos. Não há backend implementado. As classes, os componentes e as rotas deste guia são propostas para implementação, independentes de framework.
+**Situação:** este é o guia de planejamento da Fase 1, escrito antes do backend existir. As rotas e as regras de negócio continuam válidas. Já os nomes de classe e a divisão em `Controller`, `Service` e `Repository` eram propostas: o código implementado segue arquitetura hexagonal (portas e adaptadores), e várias classes citadas aqui não existem. Para saber onde cada parte está hoje, veja o [mapa do código](mapa-do-codigo.md) e o [ADR 0001](adr/0001-arquitetura-hexagonal.md). O contrato atualizado das rotas está no Swagger.
 
 Fontes:
 

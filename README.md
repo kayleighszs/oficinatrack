@@ -162,6 +162,9 @@ Todas as variáveis têm exemplo em [.env.example](.env.example).
 | `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | `oficina`, `postgres`, `postgres` | Banco de dados |
 | `DB_PORT` | `5433` | Porta do banco no seu computador |
 | `APP_PORT` | `8080` | Porta da aplicação no seu computador |
+| `WEBHOOK_API_KEY` | vazio | Chave exigida no header `X-Webhook-Key` do webhook de decisão do orçamento. Vazia, o webhook recusa toda chamada |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | vazio no Docker Compose, `587` | Servidor SMTP dos avisos ao cliente. Com `MAIL_HOST` vazio, o e-mail só aparece no log |
+| `MAIL_FROM` | `nao-responda@oficinatrack.local` | Remetente dos avisos |
 
 ## Rodando sem Docker para a aplicação (desenvolvimento)
 
@@ -259,6 +262,12 @@ na modelagem do domínio do OficinaTrack.
 - [Event Storming](./docs/ddd/Event%20Storming.pdf)
 - [Linguagem Ubiqua](./docs/ddd/linguagem-ubiqua.md)
 - [Fluxo de Ordem de Serviço](./docs/ordem-servico.md)
+
+Arquitetura e código:
+
+- [Mapa do código](./docs/mapa-do-codigo.md): onde fica cada rota, caso de uso, porta e adaptador
+- [ADR 0001: arquitetura hexagonal](./docs/adr/0001-arquitetura-hexagonal.md)
+- [Guia técnico dos épicos](./docs/Fluxo-api-mapeamento.md): planejamento da Fase 1
 
 ## Vídeo da entrega
 

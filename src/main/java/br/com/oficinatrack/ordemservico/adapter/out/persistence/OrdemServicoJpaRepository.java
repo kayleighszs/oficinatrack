@@ -27,7 +27,7 @@ interface OrdemServicoJpaRepository extends JpaRepository<OrdemServicoJpaEntity,
     @Query("SELECT o FROM OrdemServico o WHERE o.id = :id")
     Optional<OrdemServicoJpaEntity> findByIdParaAtualizacao(@Param("id") Long id);
 
-    /** Fila da oficina: por prioridade de status e, dentro dele, a mais antiga primeiro. Sem status, omite as encerradas(Finalizadas/Entregues). */
+    /** Fila da oficina: por prioridade de status e, dentro dele, a mais antiga primeiro. Sem status, omite as encerradas (finalizadas, entregues e canceladas). */
     @Query("""
             SELECT o FROM OrdemServico o
             WHERE (o.status = :status

@@ -84,6 +84,22 @@ A autenticação é pela chave da variável `WEBHOOK_API_KEY`, no header `X-Webh
 | OS ou orçamento inexistente | 404 |
 | Decisão diferente da já registrada, ou estoque insuficiente | 409 |
 
+## Avisos ao cliente por e-mail
+
+A OS avisa o cliente por e-mail, no endereço do cadastro dele, quando o status muda nestes pontos:
+
+| Momento | Novo status | Mensagem |
+|---|---|---|
+| Envio do orçamento | `AGUARDANDO_APROVACAO` | Orçamento pronto, com o total, aguardando a aprovação |
+| Aprovação do orçamento (rota pública ou webhook) | `EXECUCAO` | Orçamento aprovado e serviço em execução |
+| Finalização | `FINALIZADA` | Serviço finalizado e veículo pronto para retirada |
+
+Regras:
+- **Quando sai:** o e-mail só sai depois que a mudança foi gravada no banco, e em segundo plano.
+- **Falha no envio:** vai para o log e não desfaz nem bloqueia a OS.
+- **Cliente sem e-mail no cadastro:** nada é enviado.
+- **`MAIL_HOST` vazio:** nenhum e-mail é enviado, e o conteúdo aparece no log da aplicação. É o padrão do `docker compose` e serve para testar sem servidor SMTP.
+
 ## Antes de testar
 
 ### 1. Suba o projeto
