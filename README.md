@@ -26,17 +26,50 @@ Java 21, Spring Boot 4, Spring Security com JWT, Spring Data JPA, PostgreSQL 16,
 
 ## Arquitetura utilizada
 
-O OficinaTrack utiliza uma arquitetura backend
-organizada por módulos de domínio, separando
-as responsabilidades de cada funcionalidade.
+Backend Spring Boot em **arquitetura hexagonal (portas e adaptadores) por módulo de negócio**. O domínio é Java puro. Os casos de uso falam com o mundo externo só por portas. Banco, HTTP, JWT, e-mail e outros módulos ficam em adaptadores. A decisão está em [`docs/adr/0001-arquitetura-hexagonal.md`](docs/adr/0001-arquitetura-hexagonal.md).
+
+```mermaid
+flowchart LR
+    subgraph entrada["Adaptadores de entrada"]
+        web["Controllers REST<br/>filtros JWT e webhook"]
+    end
+    subgraph aplicacao["Aplicação"]
+        in["port/in<br/>casos de uso"]
+        service["service"]
+        out["port/out"]
+    end
+    dominio["Domínio<br/>Java puro"]
+    subgraph saida["Adaptadores de saída"]
+        jpa["JPA / PostgreSQL"]
+        acl["ACL para outros módulos"]
+        infra["E-mail, JWT"]
+    end
+    web --> in
+    service -. implementa .-> in
+    service --> dominio
+    service --> out
+    jpa -. implementa .-> out
+    acl -. implementa .-> out
+    infra -. implementa .-> out
+```
+
+Os módulos só conversam pelas portas de entrada uns dos outros:
+
+```mermaid
+flowchart LR
+    ordemservico --> cliente
+    ordemservico --> veiculo
+    ordemservico --> catalogoservicos
+    ordemservico --> estoque
+    veiculo --> cliente
+    publico --> ordemservico
+```
 
 A aplicação utiliza:
-- API REST com Spring Boot;
-- Separação por módulos de negócio;
-- Camadas de Controller, Service e Repository;
-- Persistência com Spring Data JPA;
-- DTOs para comunicação entre as camadas;
-- Spring Security com autenticação JWT.
+- API REST com Spring Boot e contrato OpenAPI;
+- Spring Security com autenticação JWT e chave de API para o webhook;
+- Persistência com Spring Data JPA e Flyway, isolada nos adaptadores;
+- Regras de arquitetura verificadas no build com ArchUnit.
 
 ## Banco de dados
 
@@ -148,7 +181,10 @@ No PowerShell, defina as variáveis manualmente (por exemplo `$env:JWT_SECRET=".
 ./mvnw verify
 ```
 
-Os testes de integração usam o Testcontainers, então precisam do **Docker em execução**. O build falha se a cobertura das regras de domínio e aplicação ficar abaixo de 80%.
+Os testes de integração usam o Testcontainers, então precisam do **Docker em execução**. O build também falha se:
+- a cobertura das regras de domínio e aplicação ficar abaixo de 80%;
+- alguma regra da arquitetura hexagonal for quebrada (`ArquiteturaTest`, com ArchUnit);
+- o contrato `/v3/api-docs` mudar em relação a `src/test/resources/contrato/openapi.json`. Uma mudança intencional se grava com `./mvnw verify -Dcontrato.atualizar=true` e é revisada no diff do PR.
 
 ## Fluxo principal da API
 
@@ -190,13 +226,27 @@ src/main/java/br/com/oficinatrack/
 ├── auth/              login, JWT e usuários
 ├── cliente/ veiculo/  cadastros
 ├── catalogoservicos/  catálogo de serviços
-├── estoque/           peças e movimentações
-├── ordemservico/      OS, itens, orçamento e histórico de status
-├── publico/           acesso e consulta pública do cliente
+├── estoque/           peças, movimentações e baixa por OS
+├── ordemservico/      OS, itens, orçamento, decisão e histórico de status
+├── publico/           token de acesso e consulta pública do cliente
 ├── relatorios/        consultas gerenciais
-└── shared/            configuração, exceções e validações comuns
+└── shared/            configuração, exceções, validações e tratamento de erros HTTP
 src/main/resources/db/migration/   migrations do Flyway
-docs/                              diagramas e mapeamento dos épicos
+docs/                              diagramas, ADRs e mapeamento dos épicos
+```
+
+Cada módulo segue o mesmo formato:
+
+```
+<modulo>/
+├── domain/                   regras e agregados (Java puro)
+├── application/
+│   ├── port/in/              casos de uso, commands e results
+│   ├── port/out/             persistência, outros módulos, e-mail
+│   └── service/              implementação dos casos de uso
+└── adapter/
+    ├── in/web/               controllers e DTOs HTTP
+    └── out/persistence/      entidades JPA e repositórios (e out/<integração> para ACLs)
 ```
 
 ## Documentação DDD
