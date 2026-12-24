@@ -1,6 +1,6 @@
 package br.com.oficinatrack.estoque.domain;
 
-import br.com.oficinatrack.estoque.exceptions.EstoqueInsuficienteExcepetion;
+import br.com.oficinatrack.estoque.domain.EstoqueInsuficienteException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -140,12 +140,12 @@ class PecaTest {
         }
 
         @Test
-        @DisplayName("deve lançar EstoqueInsuficienteExcepetion quando quantidade for maior que o disponível")
+        @DisplayName("deve lançar EstoqueInsuficienteException quando quantidade for maior que o disponível")
         void deveLancarExcecaoQuandoEstoqueInsuficiente() {
             Peca peca = Peca.cadastrar("Parafuso", BigDecimal.valueOf(2.50), 100, 10);
 
             assertThatThrownBy(() -> peca.debitarEstoque(101))
-                    .isInstanceOf(EstoqueInsuficienteExcepetion.class);
+                    .isInstanceOf(EstoqueInsuficienteException.class);
         }
 
         @Test
@@ -154,7 +154,7 @@ class PecaTest {
             Peca peca = Peca.cadastrar("Parafuso", BigDecimal.valueOf(2.50), 100, 10);
 
             assertThatThrownBy(() -> peca.debitarEstoque(101))
-                    .isInstanceOf(EstoqueInsuficienteExcepetion.class);
+                    .isInstanceOf(EstoqueInsuficienteException.class);
 
             assertThat(peca.getQuantidadeEstoque()).isEqualTo(100);
         }

@@ -1,38 +1,27 @@
 package br.com.oficinatrack.estoque.domain;
 
-import br.com.oficinatrack.estoque.exceptions.EstoqueInsuficienteExcepetion;
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-@Entity
+/**
+ * Peça do estoque, com saldo, estoque mínimo e versão para controle de concorrência.
+ */
 public class Peca {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    @Version
-    private Long versaoRegistro;
+
+    private final Long id;
+    private final Long versao;
     private String nome;
-    @Column(name = "valor_unitario")
     private BigDecimal valorUnitario;
-    @Column(name = "quantidade_estoque")
     private Integer quantidadeEstoque;
-    @Column(name = "estoque_minimo")
     private Integer estoqueMinimo;
-    private Boolean ativo;
-    @Column(name = "criado_em")
-    private LocalDateTime criadoEm;
-    @Column(name = "atualizado_em")
+    private final Boolean ativo;
+    private final LocalDateTime criadoEm;
     private LocalDateTime atualizadoEm;
 
-    private Peca(Long id, String nome, BigDecimal valorUnitario, Integer quantidadeEstoque, Integer estoqueMinimo, Boolean ativo, LocalDateTime criadoEm, LocalDateTime atualizadoEm) {
-        validarValorUnitario(valorUnitario);
-        validarEstoqueMinimo(estoqueMinimo);
-        validarQuantidadeEstoque(quantidadeEstoque);
-        validarNome(nome);
-
+    private Peca(Long id, Long versao, String nome, BigDecimal valorUnitario, Integer quantidadeEstoque,
+                 Integer estoqueMinimo, Boolean ativo, LocalDateTime criadoEm, LocalDateTime atualizadoEm) {
         this.id = id;
+        this.versao = versao;
         this.nome = nome;
         this.valorUnitario = valorUnitario;
         this.quantidadeEstoque = quantidadeEstoque;
@@ -42,26 +31,58 @@ public class Peca {
         this.atualizadoEm = atualizadoEm;
     }
 
-    public static Peca cadastrar(String nome, BigDecimal valorUnitario, Integer quantidadeEstoque, Integer estoqueMinimo){
+    public static Peca cadastrar(String nome, BigDecimal valorUnitario, Integer quantidadeEstoque, Integer estoqueMinimo) {
+        validarValorUnitario(valorUnitario);
+        validarEstoqueMinimo(estoqueMinimo);
+        validarQuantidadeEstoque(quantidadeEstoque);
+        validarNome(nome);
         LocalDateTime horarioAtual = LocalDateTime.now();
-        return new Peca(null, nome, valorUnitario, quantidadeEstoque, estoqueMinimo, true, horarioAtual, horarioAtual);
+        return new Peca(null, null, nome, valorUnitario, quantidadeEstoque, estoqueMinimo, true, horarioAtual,
+                horarioAtual);
     }
 
-    public void atualizarDadosCadastrais(String nome, BigDecimal valorUnitario, Integer estoqueMinimo){
+    /**
+     * Recria uma peça já persistida, sem revalidar os dados gravados.
+     */
+    public static Peca reconstituir(Long id, Long versao, String nome, BigDecimal valorUnitario,
+                                    Integer quantidadeEstoque, Integer estoqueMinimo, Boolean ativo,
+                                    LocalDateTime criadoEm, LocalDateTime atualizadoEm) {
+        return new Peca(id, versao, nome, valorUnitario, quantidadeEstoque, estoqueMinimo, ativo, criadoEm,
+                atualizadoEm);
+    }
+
+    public void atualizarDadosCadastrais(String nome, BigDecimal valorUnitario, Integer estoqueMinimo) {
         validarValorUnitario(valorUnitario);
         validarEstoqueMinimo(estoqueMinimo);
         validarNome(nome);
-
         this.nome = nome;
         this.valorUnitario = valorUnitario;
         this.estoqueMinimo = estoqueMinimo;
         this.atualizadoEm = LocalDateTime.now();
     }
 
-    public Peca() {}
+    public void debitarEstoque(Integer quantidade) {
+        validarQuantidadeMovimentada(quantidade);
+        if ((this.quantidadeEstoque - quantidade) < 0) {
+            throw new EstoqueInsuficienteException(
+                    "Estoque insuficiente para peça " + this.id +
+                            ". Disponível: " + this.quantidadeEstoque + ", solicitado: " + quantidade
+            );
+        }
+        this.quantidadeEstoque = this.quantidadeEstoque - quantidade;
+    }
 
-    private static void validarValorUnitario(BigDecimal valorUnitario){
-        if (valorUnitario == null || valorUnitario.compareTo(BigDecimal.ZERO) <= 0){
+    public void incrementarEstoque(Integer quantidade) {
+        validarQuantidadeMovimentada(quantidade);
+        this.quantidadeEstoque = this.quantidadeEstoque + quantidade;
+    }
+
+    public boolean isEstoqueBaixo() {
+        return this.quantidadeEstoque <= this.estoqueMinimo;
+    }
+
+    private static void validarValorUnitario(BigDecimal valorUnitario) {
+        if (valorUnitario == null || valorUnitario.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Valor Unitário não pode ser menor que ZERO.");
         }
     }
@@ -72,59 +93,35 @@ public class Peca {
         }
     }
 
-    private static void validarQuantidadeEstoque(Integer quantidadeEstoque){
-        if(quantidadeEstoque == null || quantidadeEstoque < 0){
+    private static void validarQuantidadeEstoque(Integer quantidadeEstoque) {
+        if (quantidadeEstoque == null || quantidadeEstoque < 0) {
             throw new IllegalArgumentException("Quantidade Estoque minima insuficiente");
         }
     }
 
-    private static void validarEstoqueMinimo(Integer estoqueMinimo){
-        if(estoqueMinimo == null || estoqueMinimo < 0){
+    private static void validarEstoqueMinimo(Integer estoqueMinimo) {
+        if (estoqueMinimo == null || estoqueMinimo < 0) {
             throw new IllegalArgumentException("Quantidade Estoque minima insuficiente");
         }
     }
 
-    public void debitarEstoque(Integer quantidade){
-        if (quantidade == null || quantidade <= 0){
+    private static void validarQuantidadeMovimentada(Integer quantidade) {
+        if (quantidade == null || quantidade <= 0) {
             throw new IllegalArgumentException("Quantidade deve ser maior que zero");
         }
-
-        if ((this.quantidadeEstoque - quantidade) < 0){
-            throw new EstoqueInsuficienteExcepetion(
-                    "Estoque insuficiente para peça " + this.id +
-                            ". Disponível: " + this.quantidadeEstoque + ", solicitado: " + quantidade
-            );
-        }
-
-        this.quantidadeEstoque = this.quantidadeEstoque - quantidade;
     }
 
-    public void incrementarEstoque(Integer quantidade){
-        if(quantidade == null || quantidade <= 0){
-            throw new IllegalArgumentException("Quantidade deve ser maior que zero");
-        }
-        this.quantidadeEstoque = this.quantidadeEstoque + quantidade;
+    public Long getId() {
+        return id;
     }
 
-    public LocalDateTime getAtualizadoEm() {
-        return atualizadoEm;
+    public Long getVersao() {
+        return versao;
     }
 
-    public LocalDateTime getCriadoEm() {
-        return criadoEm;
+    public String getNome() {
+        return nome;
     }
-
-    public Boolean getAtivo() {
-        return ativo;
-    }
-
-    public Integer getEstoqueMinimo() {
-        return estoqueMinimo;
-    }
-
-//    public void setQuantidadeEstoque(Integer quantidadeEstoque) {
-//        this.quantidadeEstoque = quantidadeEstoque;
-//    }
 
     public BigDecimal getValorUnitario() {
         return valorUnitario;
@@ -134,17 +131,19 @@ public class Peca {
         return quantidadeEstoque;
     }
 
-    public String getNome() {
-        return nome;
+    public Integer getEstoqueMinimo() {
+        return estoqueMinimo;
     }
 
-    public Long getId() {
-        return id;
+    public Boolean getAtivo() {
+        return ativo;
     }
 
-    public boolean isEstoqueBaixo(){
-        return this.quantidadeEstoque <= this.estoqueMinimo;
+    public LocalDateTime getCriadoEm() {
+        return criadoEm;
+    }
+
+    public LocalDateTime getAtualizadoEm() {
+        return atualizadoEm;
     }
 }
-
-

@@ -1,8 +1,7 @@
 package br.com.oficinatrack.integration;
 
-import br.com.oficinatrack.estoque.domain.MovimentacaoEstoque;
 import br.com.oficinatrack.estoque.domain.Origem;
-import br.com.oficinatrack.estoque.infrastructure.MovimentacaoEstoqueRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BaixaEstoqueIntegrationTest extends OrdemServicoFixture {
 
     @Autowired
-    MovimentacaoEstoqueRepository movimentacaoRepository;
+    JdbcTemplate jdbc;
 
     private String corpo(String decisao) {
         return """
@@ -36,10 +35,9 @@ class BaixaEstoqueIntegrationTest extends OrdemServicoFixture {
                 .content(corpo(decisao)));
     }
 
-    private List<MovimentacaoEstoque> baixasDa(long pecaId) {
-        return movimentacaoRepository.findAll().stream()
-                .filter(m -> m.getPeca().getId().equals(pecaId))
-                .filter(m -> m.getOrigem() == Origem.BAIXA_OS)
+    private List<MovimentacaoGravada> baixasDa(long pecaId) {
+        return MovimentacaoGravada.daPeca(jdbc, pecaId).stream()
+                .filter(m -> m.origem() == Origem.BAIXA_OS)
                 .toList();
     }
 
@@ -63,11 +61,11 @@ class BaixaEstoqueIntegrationTest extends OrdemServicoFixture {
 
         assertEstoque(gestor, c.pecaId(), 6);
 
-        List<MovimentacaoEstoque> baixas = baixasDa(c.pecaId());
+        List<MovimentacaoGravada> baixas = baixasDa(c.pecaId());
         assertThat(baixas).hasSize(1);
-        assertThat(baixas.get(0).getQuantidade()).isEqualTo(4);
-        assertThat(baixas.get(0).getOrdemServicoId()).isEqualTo(c.osId());
-        assertThat(baixas.get(0).getOrcamentoId()).isEqualTo(c.orcamentoId());
+        assertThat(baixas.get(0).quantidade()).isEqualTo(4);
+        assertThat(baixas.get(0).ordemServicoId()).isEqualTo(c.osId());
+        assertThat(baixas.get(0).orcamentoId()).isEqualTo(c.orcamentoId());
     }
 
     @Test

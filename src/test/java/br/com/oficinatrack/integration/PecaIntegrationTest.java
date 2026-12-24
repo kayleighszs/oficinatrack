@@ -2,10 +2,9 @@ package br.com.oficinatrack.integration;
 
 import br.com.oficinatrack.IntegrationTestBase;
 import br.com.oficinatrack.auth.infra.UsuarioRepository;
-import br.com.oficinatrack.estoque.domain.MovimentacaoEstoque;
 import br.com.oficinatrack.estoque.domain.Origem;
 import br.com.oficinatrack.estoque.domain.TipoMovimentacao;
-import br.com.oficinatrack.estoque.infrastructure.MovimentacaoEstoqueRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PecaIntegrationTest extends IntegrationTestBase {
 
     @Autowired
-    MovimentacaoEstoqueRepository movimentacaoEstoqueRepository;
+    JdbcTemplate jdbc;
 
     @Autowired
     UsuarioRepository usuarioRepository;
@@ -66,15 +65,14 @@ class PecaIntegrationTest extends IntegrationTestBase {
 
         Long usuarioId = outroGestor.getId();
 
-        List<MovimentacaoEstoque> movimentacoes = movimentacaoEstoqueRepository.findAll().stream()
-                .filter(m -> m.getPeca().getId().equals(id))
+        List<MovimentacaoGravada> movimentacoes = MovimentacaoGravada.daPeca(jdbc, id).stream()
                 .toList();
 
         assertThat(movimentacoes).hasSize(1);
-        assertThat(movimentacoes.get(0).getOrigem()).isEqualTo(Origem.MANUAL);
-        assertThat(movimentacoes.get(0).getTipo()).isEqualTo(TipoMovimentacao.SAIDA);
-        assertThat(movimentacoes.get(0).getQuantidade()).isEqualTo(4);
-        assertThat(movimentacoes.get(0).getUsuarioId()).isEqualTo(usuarioId);
+        assertThat(movimentacoes.get(0).origem()).isEqualTo(Origem.MANUAL);
+        assertThat(movimentacoes.get(0).tipo()).isEqualTo(TipoMovimentacao.SAIDA);
+        assertThat(movimentacoes.get(0).quantidade()).isEqualTo(4);
+        assertThat(movimentacoes.get(0).usuarioId()).isEqualTo(usuarioId);
     }
 
     @Test

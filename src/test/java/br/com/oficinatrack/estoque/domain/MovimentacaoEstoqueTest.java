@@ -38,7 +38,7 @@ class MovimentacaoEstoqueTest {
             assertThat(movimentacao.getTipo()).isEqualTo(TipoMovimentacao.SAIDA);
             assertThat(movimentacao.getQuantidade()).isEqualTo(3);
             assertThat(movimentacao.getUsuarioId()).isEqualTo(7L);
-            assertThat(movimentacao.getPeca()).isEqualTo(peca);
+            assertThat(movimentacao.getPecaId()).isEqualTo(peca.getId());
         }
 
         @Test
@@ -101,7 +101,7 @@ class MovimentacaoEstoqueTest {
             assertThat(movimentacao.getOrdemServicoId()).isEqualTo(100L);
             assertThat(movimentacao.getOrcamentoId()).isEqualTo(200L);
             assertThat(movimentacao.getQuantidade()).isEqualTo(4);
-            assertThat(movimentacao.getPeca()).isEqualTo(peca);
+            assertThat(movimentacao.getPecaId()).isEqualTo(peca.getId());
         }
 
         @Test

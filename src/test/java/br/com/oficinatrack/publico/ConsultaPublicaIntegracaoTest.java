@@ -4,8 +4,12 @@ import br.com.oficinatrack.TestcontainersConfiguration;
 import br.com.oficinatrack.cliente.application.port.in.CadastrarClienteCommand;
 import br.com.oficinatrack.cliente.application.port.in.ClienteResult;
 import br.com.oficinatrack.cliente.application.port.in.GerenciarClientesUseCase;
-import br.com.oficinatrack.estoque.domain.Peca;
-import br.com.oficinatrack.estoque.infrastructure.*;
+import br.com.oficinatrack.estoque.application.port.in.CadastrarPecaCommand;
+import br.com.oficinatrack.estoque.application.port.in.ConsultarPecasUseCase;
+import br.com.oficinatrack.estoque.application.port.in.GerenciarPecasUseCase;
+import br.com.oficinatrack.estoque.application.port.in.PecaResult;
+import jakarta.persistence.EntityManager;
+import org.springframework.jdbc.core.JdbcTemplate;
 import br.com.oficinatrack.ordemservico.domain.*;
 import br.com.oficinatrack.ordemservico.infra.OrdemServicoRepository;
 import br.com.oficinatrack.publico.api.dto.*;
@@ -28,9 +32,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConsultaPublicaIntegracaoTest {
     @Autowired GerenciarClientesUseCase gerenciarClientes;
     @Autowired GerenciarVeiculosUseCase gerenciarVeiculos;
-    @Autowired PecaRepository pecaRepository;
+    @Autowired GerenciarPecasUseCase gerenciarPecas;
+    @Autowired ConsultarPecasUseCase consultarPecas;
+    @Autowired EntityManager entityManager;
+    @Autowired JdbcTemplate jdbc;
     @Autowired OrdemServicoRepository ordemRepository;
-    @Autowired MovimentacaoEstoqueRepository movimentacaoRepository;
     @Autowired AcessoPublicoService acessoService;
     @Autowired ConsultaPublicaService consultaService;
     @Autowired RelatorioService relatorioService;
@@ -43,12 +49,12 @@ class ConsultaPublicaIntegracaoTest {
         VeiculoResult veiculo = gerenciarVeiculos.cadastrar(
                 new CadastrarVeiculoCommand(cliente.id(), "ABC1D23", "Fiat", "Uno", 2020));
 
-        Peca peca = pecaRepository.saveAndFlush(Peca.cadastrar(
-                "Filtro", new BigDecimal("20.00"), 10, 2));
+        PecaResult peca = gerenciarPecas.cadastrar(
+                new CadastrarPecaCommand("Filtro", new BigDecimal("20.00"), 10, 2));
 
         OrdemServico os = OrdemServico.abrir(cliente.id(), veiculo.id());
         os.iniciarDiagnostico();
-        os.adicionarPeca(peca.getId(), peca.getNome(), peca.getValorUnitario(), 3);
+        os.adicionarPeca(peca.id(), peca.nome(), peca.valorUnitario(), 3);
         Orcamento orcamento = os.calcularOrcamento();
         ordemRepository.saveAndFlush(os);
         os.enviarOrcamento(orcamento.getId());
@@ -62,8 +68,9 @@ class ConsultaPublicaIntegracaoTest {
         consultaService.decidir("Bearer " + acesso.token(), os.getNumeroOs(), orcamento.getId(), decisao);
 
         assertEquals(StatusOrdemServico.EXECUCAO, os.getStatus());
-        assertEquals(7, pecaRepository.findById(peca.getId()).orElseThrow().getQuantidadeEstoque());
-        assertEquals(1, movimentacaoRepository.count());
+        assertEquals(7, consultarPecas.buscarPorId(peca.id()).quantidadeEstoque());
+        entityManager.flush();
+        assertEquals(1, jdbc.queryForObject("select count(*) from movimentacao_estoque", Integer.class));
 
         os.finalizarExecucao();
         os.confirmarEntrega();

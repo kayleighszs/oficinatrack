@@ -1,4 +1,4 @@
-package br.com.oficinatrack.estoque.application.dto;
+package br.com.oficinatrack.estoque.adapter.in.web.dto;
 
 import br.com.oficinatrack.estoque.domain.TipoMovimentacao;
 import jakarta.validation.constraints.NotNull;
