@@ -4,7 +4,7 @@ import br.com.oficinatrack.catalogoservicos.application.port.in.ConsultarServico
 import br.com.oficinatrack.catalogoservicos.application.port.in.GerenciarServicosUseCase;
 import br.com.oficinatrack.catalogoservicos.application.port.in.ServicoCommand;
 import br.com.oficinatrack.catalogoservicos.application.port.in.ServicoResult;
-import br.com.oficinatrack.shared.exception.GlobalExceptionHandler;
+import br.com.oficinatrack.shared.adapter.in.web.GlobalExceptionHandler;
 import br.com.oficinatrack.shared.exception.RecursoNaoEncontradoException;
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
 import org.junit.jupiter.api.BeforeEach;

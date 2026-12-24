@@ -1,7 +1,6 @@
 package br.com.oficinatrack.integration;
 
 import br.com.oficinatrack.IntegrationTestBase;
-import br.com.oficinatrack.auth.infra.UsuarioRepository;
 import br.com.oficinatrack.estoque.domain.Origem;
 import br.com.oficinatrack.estoque.domain.TipoMovimentacao;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,8 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import br.com.oficinatrack.auth.domain.Usuario;
-import br.com.oficinatrack.auth.domain.Role;
 
 import java.util.List;
 
@@ -29,18 +26,17 @@ class PecaIntegrationTest extends IntegrationTestBase {
     JdbcTemplate jdbc;
 
     @Autowired
-    UsuarioRepository usuarioRepository;
-
-    @Autowired
     PasswordEncoder passwordEncoder;
 
     @Test
     @DisplayName("cadastra peça, movimenta estoque e registra a movimentação com o usuário autenticado")
     void fluxoCompletoDeEstoque() throws Exception {
-        Usuario outroGestor = usuarioRepository.save(
-                new Usuario("gestor-" + System.nanoTime(), passwordEncoder.encode("senha123"), Role.GESTOR));
+        String outroGestor = "gestor-" + System.nanoTime();
+        Long usuarioId = jdbc.queryForObject(
+                "insert into usuarios (username, senha, role) values (?, ?, 'GESTOR') returning id", Long.class,
+                outroGestor, passwordEncoder.encode("senha123"));
 
-        String token = token(outroGestor.getUsername(), "senha123");
+        String token = token(outroGestor, "senha123");
 
         String criada = mockMvc.perform(post("/pecas")
                         .header("Authorization", "Bearer " + token)
@@ -63,7 +59,6 @@ class PecaIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantidadeEstoque").value(6));
 
-        Long usuarioId = outroGestor.getId();
 
         List<MovimentacaoGravada> movimentacoes = MovimentacaoGravada.daPeca(jdbc, id).stream()
                 .toList();
