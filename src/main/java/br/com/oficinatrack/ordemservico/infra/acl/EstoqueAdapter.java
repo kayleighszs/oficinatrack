@@ -1,55 +1,42 @@
 package br.com.oficinatrack.ordemservico.infra.acl;
 
-import br.com.oficinatrack.estoque.domain.MovimentacaoEstoque;
-import br.com.oficinatrack.estoque.domain.Peca;
-import br.com.oficinatrack.estoque.infrastructure.MovimentacaoEstoqueRepository;
-import br.com.oficinatrack.estoque.infrastructure.PecaRepository;
+import br.com.oficinatrack.estoque.application.port.in.BaixarEstoqueUseCase;
+import br.com.oficinatrack.estoque.application.port.in.ConsultarPecasUseCase;
+import br.com.oficinatrack.estoque.application.port.in.ItemDeBaixa;
+import br.com.oficinatrack.estoque.application.port.in.PecaResult;
 import br.com.oficinatrack.ordemservico.application.port.EstoquePort;
 import br.com.oficinatrack.ordemservico.application.port.ItemOrcavel;
 import br.com.oficinatrack.shared.exception.ConflitoException;
 import br.com.oficinatrack.shared.exception.RegraDeNegocioException;
 import org.springframework.stereotype.Component;
+
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Component
 class EstoqueAdapter implements EstoquePort {
-    private final PecaRepository pecaRepository;
-    private final MovimentacaoEstoqueRepository movimentacaoRepository;
+    private final ConsultarPecasUseCase consultarPecas;
+    private final BaixarEstoqueUseCase baixarEstoque;
 
-    EstoqueAdapter(PecaRepository pecaRepository, MovimentacaoEstoqueRepository movimentacaoRepository) {
-        this.pecaRepository = pecaRepository;
-        this.movimentacaoRepository = movimentacaoRepository;
+    EstoqueAdapter(ConsultarPecasUseCase consultarPecas, BaixarEstoqueUseCase baixarEstoque) {
+        this.consultarPecas = consultarPecas;
+        this.baixarEstoque = baixarEstoque;
     }
 
     @Override
     public ItemOrcavel buscarPecaDisponivel(Long pecaId, int quantidade) {
-        Peca peca = pecaRepository.findById(pecaId)
-                .filter(p -> Boolean.TRUE.equals(p.getAtivo()))
+        PecaResult peca = consultarPecas.localizarPorId(pecaId)
+                .filter(p -> Boolean.TRUE.equals(p.ativo()))
                 .orElseThrow(() -> new RegraDeNegocioException("Peça inexistente ou inativa."));
-        if (peca.getQuantidadeEstoque() < quantidade)
-            throw new ConflitoException("Peça indisponível no estoque: " + peca.getNome()
-                    + ". Disponível: " + peca.getQuantidadeEstoque() + ", solicitado: " + quantidade + ".");
-        return new ItemOrcavel(peca.getId(), peca.getNome(), peca.getValorUnitario());
+        if (peca.quantidadeEstoque() < quantidade)
+            throw new ConflitoException("Peça indisponível no estoque: " + peca.nome()
+                    + ". Disponível: " + peca.quantidadeEstoque() + ", solicitado: " + quantidade + ".");
+        return new ItemOrcavel(peca.id(), peca.nome(), peca.valorUnitario());
     }
 
     @Override
     public void baixar(Long ordemServicoId, Long orcamentoId, List<ConsumoPeca> consumos) {
-        List<Long> ids = consumos.stream().map(ConsumoPeca::pecaId).sorted().toList();
-        if (ids.isEmpty()) return;
-        Map<Long, Peca> pecas = pecaRepository.buscarTodasParaAtualizacao(ids).stream()
-                .collect(Collectors.toMap(Peca::getId, Function.identity()));
-        if (pecas.size() != ids.size()) throw new ConflitoException("Uma peça do orçamento não existe mais.");
-
-        for (ConsumoPeca consumo : consumos) {
-            Peca peca = pecas.get(consumo.pecaId());
-            if (!Boolean.TRUE.equals(peca.getAtivo()))
-                throw new ConflitoException("Peça inativa não pode ser baixada: " + peca.getNome());
-            peca.debitarEstoque(consumo.quantidade());
-            movimentacaoRepository.save(MovimentacaoEstoque.registrarAutomatica(
-                    peca, consumo.quantidade(), ordemServicoId, orcamentoId));
-        }
+        baixarEstoque.baixarParaOrdemServico(ordemServicoId, orcamentoId, consumos.stream()
+                .map(consumo -> new ItemDeBaixa(consumo.pecaId(), consumo.quantidade()))
+                .toList());
     }
 }

@@ -197,7 +197,6 @@
                         <exclude>**/adapter/**</exclude>
                         <exclude>**/dto/**</exclude>
                         <exclude>**/shared/exception/**</exclude>
-                        <exclude>**/estoque/exceptions/**</exclude>
                     </excludes>
                 </configuration>
                 <executions>

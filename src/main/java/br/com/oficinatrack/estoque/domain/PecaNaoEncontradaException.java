@@ -1,4 +1,4 @@
-package br.com.oficinatrack.estoque.exceptions;
+package br.com.oficinatrack.estoque.domain;
 
 import br.com.oficinatrack.shared.exception.RecursoNaoEncontradoException;
 
